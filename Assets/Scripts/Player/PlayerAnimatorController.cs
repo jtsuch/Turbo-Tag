@@ -597,7 +597,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
             if (leftGunFirstPerson.activeSelf != fp) leftGunFirstPerson.SetActive(fp);
             // In the left flipper once the first-person arms exist (it floated under the camera before)
             if (fp && !leftGunInHand)
-                leftGunInHand = FirstPersonArms.TryHold(leftGunFirstPerson.transform, true, leftGunViewRotation, new Vector3(0f, 0.02f, 0.06f));
+                leftGunInHand = FirstPersonArms.TryHold(leftGunFirstPerson.transform, true, leftGunViewRotation, new Vector3(0f, 0.02f, 0.06f), 1f, 0.22f);
         }
         if (leftGunThirdPerson != null && leftGunThirdPerson.activeSelf != show) leftGunThirdPerson.SetActive(show);
     }

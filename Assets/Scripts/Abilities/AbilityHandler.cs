@@ -57,7 +57,13 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
         // The local view: the flipper gestures for the slot (not for the grapples and Leaf Blower, whose left-hand
         // tool already shows in view)
         if (photonView.IsMine && used != null && !used.ShowsGrappleGun && !(used is GrappleAbility) && !(used is LeafBlower))
-            FirstPersonArms.For(GetComponent<Player>())?.Play(used);
+        {
+            float gesture = FirstPersonArms.For(GetComponent<Player>())?.Play(used) ?? 0f;
+            // Quick, throw and trap uses: the right arm lifts the gun out of the way while the left one works, so it
+            // can't fire until the gesture is over. Basic abilities leave the gun armed.
+            if (used.Slot != AbilitySlot.Basic && TryGetComponent(out Player me) && me.Gun != null)
+                me.Gun.HoldFire(Mathf.Max(gesture, 0.3f));
+        }
         // A small camera beat on the user's screen: a flick up for a throw, a nudge for the rest (Dash, Teleport and
         // Bulldozer have their own bigger ones)
         if (photonView.IsMine && used != null && PlayerCam.Local != null && !(used is Dash) && !(used is Teleport) && !(used is Bulldozer))

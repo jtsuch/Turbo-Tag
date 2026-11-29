@@ -121,7 +121,7 @@ public class LeafBlower : BasicAbility, IPunObservable
         if (firstPersonModel != null && firstPersonModel.activeSelf != show) firstPersonModel.SetActive(show);
         // Your own view: in the left flipper (it floated under the camera before the first-person arms)
         if (show && !inHand && IsLocal && firstPersonModel != null)
-            inHand = FirstPersonArms.TryHold(firstPersonModel.transform, true, viewRotation, new Vector3(0f, 0.03f, 0.05f));
+            inHand = FirstPersonArms.TryHold(firstPersonModel.transform, true, viewRotation, new Vector3(0f, 0.03f, 0.05f), 1f, 0.32f);
         if (thirdPersonModel != null && thirdPersonModel.activeSelf != show) thirdPersonModel.SetActive(show);
         if (airVFX != null && airVFX.activeSelf != show) airVFX.SetActive(show);
 

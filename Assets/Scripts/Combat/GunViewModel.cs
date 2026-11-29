@@ -56,6 +56,7 @@ public class GunViewModel : MonoBehaviour
         float scale = transform.parent != null ? 1f / Mathf.Max(0.0001f, transform.parent.lossyScale.x) : 1f;
         if (!captured) Capture();
         kick = Mathf.MoveTowards(kick, 0f, Time.deltaTime * 8f);
+        if (transform.parent != null && transform.parent.name.StartsWith("Gun_")) kick = 0f;   // In a flipper: the arms kick
 
         // Reload envelope: tip in quickly, hold, tip back
         float r = reload >= 0f ? Envelope(reload, 0.15f, 0.85f) : 0f;

@@ -29,8 +29,8 @@ public class InkBlast : QuickAbility
     protected override void Activate()
     {
         var cam = PlayerCam.Local != null ? PlayerCam.Local.Camera.transform : transform;
-        Vector3 from = cam.position + cam.forward * 0.9f;
-        Owner.photonView.RPC(nameof(RPC_InkBall), RpcTarget.All, from, cam.forward, ballSpeed, range);
+        FromLeftHand(cam, 0.9f, out Vector3 from, out Vector3 dir);   // Out of the left flipper
+        Owner.photonView.RPC(nameof(RPC_InkBall), RpcTarget.All, from, dir, ballSpeed, range);
     }
 
     [PunRPC]

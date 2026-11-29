@@ -123,6 +123,30 @@ public static class FirstPersonArmsSetup
             state.motion = pair.Value;
             if (pair.Key == "FP_Idle") sm.defaultState = state;
         }
+        // Layer 1 "Left": the same clips on the left arm only (a Basic ability with the gun still up), weight set by code
+        var mask = new AvatarMask { name = "LeftArm" };
+        var modelRoot = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath).transform;
+        var all = modelRoot.GetComponentsInChildren<Transform>(true);
+        mask.transformCount = all.Length;
+        for (int i = 0; i < all.Length; i++)
+        {
+            mask.SetTransformPath(i, AnimationUtility.CalculateTransformPath(all[i], modelRoot));
+            bool left = false;
+            for (var t = all[i]; t != null; t = t.parent) if (t.name == "Shoulder_L") { left = true; break; }
+            mask.SetTransformActive(i, left);
+        }
+        AssetDatabase.AddObjectToAsset(mask, controller);
+        controller.AddLayer(new AnimatorControllerLayer
+        {
+            name = "Left", avatarMask = mask, defaultWeight = 0f, blendingMode = AnimatorLayerBlendingMode.Override,
+            stateMachine = new AnimatorStateMachine { name = "Left", hideFlags = HideFlags.HideInHierarchy },
+        });
+        var leftSm = controller.layers[1].stateMachine;
+        AssetDatabase.AddObjectToAsset(leftSm, controller);
+        leftSm.defaultState = leftSm.AddState("None");
+        foreach (var pair in byName)
+            if (pair.Key.StartsWith("FP_Hold_") || pair.Key == "FP_AimLeft") leftSm.AddState(pair.Key).motion = pair.Value;
+        log.Add($"  left-arm layer: {mask.transformCount} transforms in the mask");
 
         // Prefab
         // The model faces -Z once imported (the export's axis conversion): it sits turned 180° inside a wrapper, so the

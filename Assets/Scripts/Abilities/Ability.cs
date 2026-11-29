@@ -207,6 +207,19 @@ public abstract class Ability : MonoBehaviour
 
     protected virtual void OnDisable() => Cancel();
 
+    /// <summary>
+    /// Where something launched from the hand starts and which way it goes: from the left flipper (on the user's own
+    /// screen; else a hand's place left of and below the eye), aimed to cross the crosshair at what it points at.
+    /// </summary>
+    protected static void FromLeftHand(Transform cam, float ahead, out Vector3 start, out Vector3 direction)
+    {
+        Vector3 hand = FirstPersonArms.LeftHand ?? cam.position + cam.forward * 0.5f - cam.right * 0.3f - cam.up * 0.2f;
+        start = hand + cam.forward * Mathf.Max(0f, ahead - 0.5f);
+        Vector3 aim = Physics.Raycast(cam.position, cam.forward, out var hit, 60f, ~0, QueryTriggerInteraction.Ignore) && hit.distance > 3f
+            ? hit.point : cam.position + cam.forward * 40f;
+        direction = (aim - start).normalized;
+    }
+
     // ─── Tunable parameters (cheats) ──────────────────────────────────────────
     private readonly Dictionary<string, float> tunableDefaults = new();
 

@@ -26,6 +26,10 @@ public class PlayerGun : MonoBehaviourPun
     // Owner: donut modifiers
     public float DamageMultiplier   { get; set; } = 1f; // Big Bullets, One Shot
     public float FireRateMultiplier { get; set; } = 1f; // Minigun
+
+    /// <summary>Owner: no shooting for <paramref name="seconds"/> (an ability's use gesture, Justin Nov 29).</summary>
+    public void HoldFire(float seconds) => holdFireUntil = Mathf.Max(holdFireUntil, Time.time + seconds);
+    private float holdFireUntil;
     public bool  ForceAutomatic     { get; set; }       // Minigun
     public bool  Ricochet           { get; set; }       // Bullets bounce once off walls
     public bool  Wallbang           { get; set; }       // Bullets go through walls
@@ -195,7 +199,7 @@ public class PlayerGun : MonoBehaviourPun
             return manager != null && manager.Mode != null && manager.Mode.CanShoot(manager.Phase) && !manager.Clock.IsExpired
                 && !PauseMenuManager.IsPaused && !GunPicker.IsOpen && !Killcam.IsPlaying
                 && !player.IsHeld && !player.MovementLocked
-                && !player.Abilities.IsAwaitingAction
+                && !player.Abilities.IsAwaitingAction && Time.time >= holdFireUntil
                 && PlayerCam.Local != null && !PlayerCam.Local.HasViewOverride;
         }
     }

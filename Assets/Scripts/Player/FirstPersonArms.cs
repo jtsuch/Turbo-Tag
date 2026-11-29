@@ -74,14 +74,15 @@ public class FirstPersonArms : MonoBehaviour
     };
 
     /// <summary>The local player used <paramref name="ability"/>: its own clip if the arms have one, else the slot's.</summary>
-    public void Play(Ability ability)
+    /// <summary>Plays the ability's use gesture; returns its length in seconds (0 if none played).</summary>
+    public float Play(Ability ability)
     {
-        if (ability == null) return;
-        if (Has("FP_Use_" + ability.Id)) { OneShot("FP_Use_" + ability.Id, 0f); return; }
-        Play(ForSlot(ability.Slot));
+        if (ability == null) return 0f;
+        if (Has("FP_Use_" + ability.Id)) return OneShot("FP_Use_" + ability.Id, 0f);
+        return Play(ForSlot(ability.Slot));
     }
 
-    public void Play(Gesture g) =>
+    public float Play(Gesture g) =>
         OneShot(g switch { Gesture.Release => "FP_ThrowRelease", Gesture.Place => "FP_Place", _ => "FP_Cast" }, 0f);
 
     /// <summary>Reload of <paramref name="gunId"/> over <paramref name="seconds"/>: its own clip if there is one.</summary>
@@ -94,17 +95,18 @@ public class FirstPersonArms : MonoBehaviour
     public bool PlayingOwnReload(string gunId) => oneShot == "FP_Reload_" + gunId && Time.time < oneShotUntil;
 
     /// <summary>Plays clip <paramref name="state"/> once, stretched to <paramref name="seconds"/> (0: its own length).</summary>
-    public void OneShot(string state, float seconds)
+    public float OneShot(string state, float seconds)
     {
-        if (animator == null || !Has(state)) return;
+        if (animator == null || !Has(state)) return 0f;
         float length = lengths.TryGetValue(state, out float l) ? l : 0f;
-        if (length <= 0f) return;
+        if (length <= 0f) return 0f;
         float speed = seconds > 0.05f ? length / seconds : 1f;
         animator.speed = speed;
         animator.CrossFadeInFixedTime(state, 0.05f, 0, 0f);
         oneShot = state;
         oneShotUntil = Time.time + length / speed - 0.06f;
         loopState = null;   // When it ends, blend back into the loop (it left the gun tilted on its last frame)
+        return length / speed;
     }
 
     /// <summary>A new gun in hand (bought, picked up, swapped): any reload or draw of the last one stops at once.</summary>
@@ -124,19 +126,37 @@ public class FirstPersonArms : MonoBehaviour
     /// <paramref name="viewOffset"/> are how it sits relative to the view when the flipper points ahead, as it was
     /// posed under the camera. False (nothing changed) without the arms.
     /// </summary>
-    public bool Hold(Transform item, bool left, Quaternion viewRotation, Vector3 viewOffset, float scale = 1f)
+    /// <param name="fit">If above 0: the item is shrunk so its largest side is at most this many metres (a Boom Stick
+    /// came out bigger than the arms).</param>
+    public bool Hold(Transform item, bool left, Quaternion viewRotation, Vector3 viewOffset, float scale = 1f, float fit = 0f)
     {
         if (item == null || !bones.TryGetValue(left ? "Hand_L" : "Hand_R", out var hand)) return false;
         if (item.parent != hand) item.SetParent(hand, false);
         item.SetLocalPositionAndRotation(SocketRotation * viewOffset, SocketRotation * viewRotation);
         item.localScale = Vector3.one * scale / Mathf.Max(0.01f, hand.lossyScale.x / transform.lossyScale.x);
         SetLayer(item);
+        if (fit > 0f)
+        {
+            Bounds? b = null;
+            foreach (var r in item.GetComponentsInChildren<Renderer>())
+            {
+                if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                if (b == null) b = r.bounds; else { var x = b.Value; x.Encapsulate(r.bounds); b = x; }
+            }
+            float size = b != null ? Mathf.Max(b.Value.size.x, Mathf.Max(b.Value.size.y, b.Value.size.z)) : 0f;
+            if (size > fit) item.localScale *= fit / size;
+        }
         return true;
     }
 
     /// <summary>The local player's arms holding <paramref name="item"/> if they exist (see <see cref="Hold"/>).</summary>
-    public static bool TryHold(Transform item, bool left, Quaternion viewRotation, Vector3 viewOffset, float scale = 1f) =>
-        local != null && local.root != null && local.Hold(item, left, viewRotation, viewOffset, scale);
+    public static bool TryHold(Transform item, bool left, Quaternion viewRotation, Vector3 viewOffset, float scale = 1f, float fit = 0f) =>
+        local != null && local.root != null && local.Hold(item, left, viewRotation, viewOffset, scale, fit);
+
+    /// <summary>World position of the local player's left flipper (null without the arms): abilities leave from it.</summary>
+    public static Vector3? LeftHand =>
+        local != null && local.root != null && local.motion.gameObject.activeInHierarchy && local.bones.TryGetValue("Hand_L", out var h)
+            ? h.position : (Vector3?)null;
 
     /// <summary>
     /// A gun's turn inside its socket: the socket bones point down the barrel along their Y with Z up (Blender's bone
@@ -212,8 +232,11 @@ public class FirstPersonArms : MonoBehaviour
         if (!own) { oneShot = null; loopState = null; return; }
 
         UpdateLook();
+        basicLeft = BasicHoldState();
         UpdateMotion();
         PickClip();
+        PickLeftClip();
+        LowerRightArm();
         FollowMagazine();
     }
 
@@ -221,11 +244,68 @@ public class FirstPersonArms : MonoBehaviour
     {
         if (oneShot != null && Time.time < oneShotUntil) return;
         oneShot = null;
+        if (!animator.isActiveAndEnabled) { loopState = null; return; }
         string want = LoopFor();
-        if (want == loopState && Mathf.Approximately(animator.speed, 1f)) return;
-        animator.speed = 1f;
+        float speed = LoopSpeed(want);
+        if (want == loopState) { animator.speed = speed; return; }
+        animator.speed = speed;
         animator.CrossFadeInFixedTime(want, 0.15f, 0);
         loopState = want;
+    }
+
+    // Crawling plays at the crawl's pace: still while lying still (Justin, Nov 29)
+    private float LoopSpeed(string state)
+    {
+        if (state != "FP_Crawl") return 1f;
+        float flat = new Vector2(player.Velocity.x, player.Velocity.z).magnitude;
+        return Mathf.Clamp01(flat / Mathf.Max(0.5f, player.Stats.proneSpeed));
+    }
+
+    // ─── Left arm alone (a Basic ability with a gun still up: a web from the left hand, the right arm armed) ──
+
+    private const int LeftLayer = 1;
+    private string basicLeft, leftState;
+    private float leftWeight;
+
+    private void PickLeftClip()
+    {
+        if (animator == null || !animator.isActiveAndEnabled || animator.layerCount <= LeftLayer) return;
+        string want = HoldingGun && !player.Has(PlayerFlag.RiotShield) ? basicLeft : null;
+        if (oneShot != null && Time.time < oneShotUntil) want = null;   // A use gesture has both arms
+        leftWeight = Mathf.MoveTowards(leftWeight, want != null ? 1f : 0f, Time.deltaTime * 6f);
+        animator.SetLayerWeight(LeftLayer, leftWeight);
+        if (want != null && want != leftState)
+        {
+            animator.CrossFadeInFixedTime(want, 0.12f, LeftLayer);
+            leftState = want;
+        }
+        else if (want == null && leftWeight <= 0f) leftState = null;
+    }
+
+    // The Basic ability in use whose clip the left flipper plays (null: none)
+    private string BasicHoldState()
+    {
+        var abilities = player.Abilities;
+        if (abilities == null) return null;
+        var basic = abilities.GetEquipped(AbilitySlot.Basic);
+        if (basic == null || !basic.enabled) return null;
+        if (basic is BasicAbility held && held.Readiness < 0.999f && Has("FP_Hold_" + held.Id) && HeldNow(held))
+            return "FP_Hold_" + held.Id;
+        if (basic.ShowsGrappleGun || (basic is LeafBlower && basic.RaisesArm)) return Has("FP_AimLeft") ? "FP_AimLeft" : null;
+        return null;
+    }
+
+    // ─── Right arm lowered while a throw or trap is in the left hand: the gun can't fire (Justin, Nov 29) ──
+
+    private float rightDown;
+    private void LowerRightArm()
+    {
+        bool aiming = player.Abilities != null && player.Abilities.IsAwaitingAction;
+        rightDown = Mathf.MoveTowards(rightDown, aiming ? 1f : 0f, Time.deltaTime * 5f);
+        if (rightDown <= 0f || !bones.TryGetValue("Shoulder_R", out var shoulder)) return;
+        float e = rightDown * rightDown * (3f - 2f * rightDown);
+        // Swung down from the shoulder about the view's right axis, and a little out to the side
+        shoulder.rotation = Quaternion.AngleAxis(e * 28f, transform.right) * Quaternion.AngleAxis(e * 10f, transform.forward) * shoulder.rotation;
     }
 
     private string GunClass(GunInfo gun) => gun.Id switch
@@ -248,12 +328,12 @@ public class FirstPersonArms : MonoBehaviour
         var abilities = player.Abilities;
         if (abilities != null)
         {
-            var basic = abilities.GetEquipped(AbilitySlot.Basic);
-            if (basic is BasicAbility held && held.enabled && held.Readiness < 0.999f && Has("FP_Hold_" + held.Id) && HeldNow(held))
-                return "FP_Hold_" + held.Id;
+            // With a gun up, the Basic ability plays on the left arm alone (PickLeftClip) and the gun hold stays
+            bool leftOnly = HoldingGun && animator.layerCount > LeftLayer;
+            if (basicLeft != null && basicLeft != "FP_AimLeft" && !leftOnly) return basicLeft;
             var toss = abilities.GetEquipped(AbilitySlot.Throw);
             if (toss != null && toss.enabled && toss.IsAwaitingAction) return "FP_ThrowWindup";
-            if (basic != null && basic.enabled && (basic.ShowsGrappleGun || (basic is LeafBlower && basic.RaisesArm))) return "FP_AimLeft";
+            if (basicLeft == "FP_AimLeft" && !leftOnly) return basicLeft;
         }
 
         var gun = player.Gun != null ? player.Gun.Current : null;
@@ -359,26 +439,39 @@ public class FirstPersonArms : MonoBehaviour
         float sprint = sprintPose ? tune.sprintDrop : 0f;
         sprintBlend = Mathf.MoveTowards(sprintBlend, sprint, dt * 0.3f);
 
-        recoil = Mathf.MoveTowards(recoil, 0f, dt * 6f);
-        float kick = recoil * recoil;
+        // The gun's kick, taken by the whole arms now that the gun sits in the hand (it used to kick on its own)
+        recoil = Mathf.MoveTowards(recoil, 0f, dt * 8f);
+        float kick = recoil;
+
+        // Out of view while sliding; while crawling only looking down (more the lower you look), still when lying still
+        bool sliding = !HoldingGun && loopState == "FP_Slide";
+        bool crawling = !HoldingGun && loopState == "FP_Crawl";
+        float pitchDown = mainCam != null ? -Mathf.Asin(Mathf.Clamp(mainCam.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg : 0f;
+        float hideWant = sliding ? 1f : crawling ? 1f - Mathf.Clamp01(pitchDown / 35f) : 0f;
+        hidden = Mathf.MoveTowards(hidden, hideWant, dt * 4f);
         // Each gun's hold brought to the same place on screen (FirstPersonArmsSetup measures them into the tuning)
         var held = HoldingGun ? player.Gun.Current : null;
         Vector3 gunWant = held != null ? tune.GunOffset(held.Id) : Vector3.zero;
         gunShift = Vector3.MoveTowards(gunShift, gunWant, dt * 0.8f);
-        motion.localPosition = tune.offset + gunShift + bob + swayPos + Vector3.up * (airLift + dip - low - sprintBlend) + Vector3.back * kick * 0.025f;
-        motion.localRotation = Quaternion.Euler(sprintBlend * 250f - kick * 3f, 0f, -swayPos.x * 120f);   // Tilt into the turn, down when sprinting, up on a shot
+        float gone = hidden * hidden * (3f - 2f * hidden);
+        motion.localPosition = tune.offset + gunShift + bob + swayPos + Vector3.up * (airLift + dip - low - sprintBlend - gone * 0.45f)
+                               + Vector3.back * (kick * 0.06f + gone * 0.1f);
+        motion.localRotation = Quaternion.Euler(sprintBlend * 250f - kick * 6f + gone * 25f, 0f, -swayPos.x * 120f + kick * kickRoll);   // Tilt into the turn, down when sprinting, up on a shot
+        bool show = gone < 0.98f;
+        if (root.gameObject.activeSelf != show) { root.gameObject.SetActive(show); leftState = null; }   // The Animator restarts on enable
         motion.localScale = Vector3.one * tune.scale;
         UpdateOutfit();
     }
 
-    private float sprintBlend, recoil;
+    private float sprintBlend, recoil, hidden, kickRoll;
     private Vector3 gunShift;
 
     // Each shot kicks the arms back and up with the gun (heavier guns kick more), springing back
     private void OnFired()
     {
         var gun = player.Gun != null ? player.Gun.Current : null;
-        recoil = Mathf.Min(1.5f, recoil + (gun != null ? Mathf.Clamp(gun.Recoil, 0.3f, 2f) * 0.5f : 0.5f));
+        recoil = Mathf.Min(1.5f, recoil + (gun != null ? Mathf.Clamp(gun.Recoil, 0.6f, 1.4f) : 1f));
+        kickRoll = Random.Range(-2f, 2f);
     }
 
     // ─── Magazine (a gun's own reload clip moves its Magazine with the Prop_Mag bone) ─
