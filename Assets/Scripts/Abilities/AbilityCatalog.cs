@@ -72,6 +72,9 @@ public static class AbilityCatalog
     /// <summary>True for abilities only offered in modes where players have health ([AbilityInfo] HealthModesOnly).</summary>
     public static bool HealthModesOnly(string id) => Info(id)?.HealthModesOnly ?? false;
 
+    /// <summary>The pools that offer <paramref name="id"/> (<see cref="AbilityInfoAttribute.Pools"/>).</summary>
+    public static AbilityPool PoolsOf(string id) => Info(id)?.Pools ?? AbilityPool.All;
+
     private static readonly Dictionary<string, bool> modeHasHealth = new();
 
     /// <summary>Whether the mode <paramref name="modeKey"/> offers health-mode abilities (it uses guns, or it's the Freeplay sandbox).</summary>
@@ -95,6 +98,8 @@ public static class AbilityCatalog
         if (!PhotonNetwork.InRoom) return true;
         string key = MatchRules.GameModeKey ?? "";
         if (!modeByKey.TryGetValue(key, out var mode)) modeByKey[key] = mode = GameModeRegistry.Create(key);
+        if (PoolsOf(id) == AbilityPool.None) return false;                                              // Removed from the game
+        if (mode != null && !mode.AllowsEveryAbility && (PoolsOf(id) & mode.Pool) == 0) return false;   // Not in this mode's pool
         return mode == null || mode.AllowsAbility(id);
     }
 

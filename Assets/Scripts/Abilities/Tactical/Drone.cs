@@ -5,7 +5,7 @@ using UnityEngine;
 /// Sends out a small recon drone (Resources/Object/Drone, <see cref="DroneObject"/>) that flies where you look for a few
 /// seconds, scanning: enemies near it show for you and your team. Can be shot down. Health modes only.
 /// </summary>
-[AbilityInfo("Send out a little drone that flies where you look, revealing enemies near it to your team. Can be shot down.", HealthModesOnly = true)]
+[AbilityInfo("Send out a little drone that flies where you look, revealing enemies near it to your team. Can be shot down.", HealthModesOnly = true, Pools = AbilityPool.SearchDestroy)]
 public class Drone : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

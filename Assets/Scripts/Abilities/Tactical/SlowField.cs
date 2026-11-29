@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Place a field that slows enemies standing in it (10 s). Health modes only. Behaviour: AbilityObjects/Tactical/SlowFieldObject.</summary>
-[AbilityInfo("Place a field that slows enemies standing in it (10 s).", DisplayName = "Slow Field", HealthModesOnly = true)]
+[AbilityInfo("Place a field that slows enemies standing in it (10 s).", DisplayName = "Slow Field", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class SlowField : TrapAbility
 {
     // On floors, facing where you look (walls and the snow curtain stand across your view)

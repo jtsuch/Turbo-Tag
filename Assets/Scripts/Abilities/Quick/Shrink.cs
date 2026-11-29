@@ -7,7 +7,7 @@ using UnityEngine;
 /// and the size change is synced to other players by Player. Pressing the key again while small grows
 /// back early (the cooldown still runs from when it was used).
 /// </summary>
-[AbilityInfo("Shrink down for 6 seconds. Smaller, harder to spot, and a little faster. Press again to grow back early.")]
+[AbilityInfo("Shrink down for 6 seconds. Smaller, harder to spot, and a little faster. Press again to grow back early.", Pools = AbilityPool.Movement)]
 public class Shrink : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

@@ -8,7 +8,7 @@ using UnityEngine;
 ///   pushes the bodies it has authority over.
 /// On the ground the key does nothing and the cooldown isn't spent.
 /// </summary>
-[AbilityInfo("In the air: slam into the ground. The landing knocks everyone nearby away and stuns anyone within 5 m.")]
+[AbilityInfo("In the air: slam into the ground. The landing knocks everyone nearby away and stuns anyone within 5 m.", Pools = AbilityPool.Movement | AbilityPool.Guns)]
 public class GroundPound : QuickAbility
 {
     // What every screen plays when this is used (each ability owns its own: Ability.PlayUseFx)

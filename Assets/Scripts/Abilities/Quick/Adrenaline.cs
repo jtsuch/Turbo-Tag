@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Speeds the player up for a few seconds (a timed stat change on <see cref="Player"/>).</summary>
-[AbilityInfo("A rush of adrenaline: 75% faster for 3 seconds.")]
+[AbilityInfo("A rush of adrenaline: 75% faster for 3 seconds.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Adrenaline : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

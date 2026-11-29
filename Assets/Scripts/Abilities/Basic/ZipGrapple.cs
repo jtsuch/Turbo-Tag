@@ -4,7 +4,7 @@ using UnityEngine;
 /// Zip line: while the key is held, the player is pulled quickly toward the anchor and the rope shortens
 /// behind them, so they can't swing back out. Near the anchor they hang there until they let go.
 /// </summary>
-[AbilityInfo("Hold to fire a rope that reels you straight to where it hit.")]
+[AbilityInfo("Hold to fire a rope that reels you straight to where it hit.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class ZipGrapple : GrappleAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

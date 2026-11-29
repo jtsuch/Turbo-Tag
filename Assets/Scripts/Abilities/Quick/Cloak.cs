@@ -5,7 +5,7 @@ using UnityEngine;
 /// <see cref="cloakDuration"/> seconds. Moving at all (keys, jumping, being pushed) or shooting ends it early.
 /// Looking around is fine. The look is synced by <see cref="PlayerAppearance"/>.
 /// </summary>
-[AbilityInfo("Turn nearly invisible for 5 seconds. Moving or shooting breaks it, so pick your spot first.")]
+[AbilityInfo("Turn nearly invisible for 5 seconds. Moving or shooting breaks it, so pick your spot first.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Cloak : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

@@ -26,7 +26,7 @@ public class SoundVisualizer : MonoBehaviour
     {
         var local = Player.Local;
         if (local == null || local.ActorNumber == actor || local.IsCaught) return;
-        if (Vector3.Distance(point, local.transform.position) > Range) return;
+        if (Vector3.Distance(point, local.transform.position) > Range * Hearing.Range) return;   // Listen hears further
         var source = Player.Find(actor);
         var mode = GameModeManager.Instance != null ? GameModeManager.Instance.Mode : null;
         if (source != null && mode != null && mode.UsesRoles && mode.SameTeam(local.Role, source.Role)) return; // Teammates: no need

@@ -9,7 +9,7 @@ using UnityEngine;
 /// ability put down, either team's) within reach of the path is smashed (<see cref="TacticalNet.DestroyUtility"/>).
 /// Health modes only.
 /// </summary>
-[AbilityInfo("Charge forward for 2 s, unstoppable: enemies you hit are stunned and knocked aside, and any traps in your way are smashed.", HealthModesOnly = true)]
+[AbilityInfo("Charge forward for 2 s, unstoppable: enemies you hit are stunned and knocked aside, and any traps in your way are smashed.", HealthModesOnly = true, Pools = AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Bulldozer : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

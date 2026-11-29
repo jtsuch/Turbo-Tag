@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Place a device that stops enemies near it from using abilities (8 s). Health modes only. Behaviour: AbilityObjects/Tactical/SuppressorObject.</summary>
-[AbilityInfo("Place a device that stops enemies near it from using abilities (8 s).", DisplayName = "Suppression", HealthModesOnly = true)]
+[AbilityInfo("Place a device that stops enemies near it from using abilities (8 s).", DisplayName = "Suppression", HealthModesOnly = true, Pools = AbilityPool.SearchDestroy)]
 public class Suppressor : TrapAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

@@ -68,7 +68,7 @@ public class PlayerGun : MonoBehaviourPun
     private static bool GunsActive => CombatManager.Instance != null;
 
     // Something else is in the right hand (the S&D bomb): the gun is put away and can't fire
-    private bool Stowed => player != null && (player.Has(PlayerFlag.HoldingBomb) || player.Has(PlayerFlag.OnLadder));
+    private bool Stowed => player != null && (player.Has(PlayerFlag.HoldingBomb) || player.Has(PlayerFlag.OnLadder) || player.Has(PlayerFlag.RiotShield));
 
     private void Awake() => player = GetComponent<Player>();
 
@@ -416,6 +416,11 @@ public class PlayerGun : MonoBehaviourPun
         if (best == null) return;
 
         Vector3 flat = Vector3.ProjectOnPlane(best.transform.position - player.transform.position, Vector3.up).normalized;
+        if (RiotShield.Blocks(best, flat))   // Straight into a Riot Shield: it clangs off
+        {
+            Fx.Impact(RiotShield.FacePoint(best), view.position, false);
+            return;
+        }
         bool behind = Vector3.Dot(Vector3.ProjectOnPlane(best.transform.forward, Vector3.up).normalized, flat) > 0.5f;
         float damage = (behind ? gun.BackstabDamage : gun.Damage) * MatchRules.DamageScale * DamageMultiplier;
         best.Health.RequestDamage(damage, gun.Id, false, flat);
@@ -579,6 +584,7 @@ public class PlayerGun : MonoBehaviourPun
                 if (along < limit) { limit = along; grazed = p; }
             }
         }
+        if (grazed != null && RiotShield.Blocks(grazed, dir)) return BlockedBy(grazed, dir, out target, out head);
         if (grazed != null)
         {
             lastTraceHit = true;
@@ -624,6 +630,7 @@ public class PlayerGun : MonoBehaviourPun
 
         var hit = hits[hitIndex];
         var other = hit.collider.GetComponentInParent<Player>();
+        if (other != null && !other.IsDownAfterTag && RiotShield.Blocks(other, dir)) return BlockedBy(other, dir, out target, out head);
         if (other != null && !other.IsDownAfterTag)
         {
             target = other;
@@ -631,6 +638,18 @@ public class PlayerGun : MonoBehaviourPun
             head = other.HitsHead(origin, dir, hit.distance + other.BodyDepth);
         }
         return hit.point;
+    }
+
+    // A Riot Shield took the shot: it stops on the shield's face, like a wall
+    private Vector3 BlockedBy(Player shielded, Vector3 dir, out Player target, out bool head)
+    {
+        target = null;
+        head = false;
+        lastTraceHit = true;
+        lastShootable = null;
+        lastDummy = null;
+        lastTraceNormal = -dir;
+        return RiotShield.FacePoint(shielded);
     }
 
     // The point on segment a-b nearest the line through origin along dir

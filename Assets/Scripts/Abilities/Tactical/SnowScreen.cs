@@ -2,18 +2,17 @@ using Photon.Pun;
 using UnityEngine;
 
 /// <summary>
-/// Snow Screen (Trap slot): press to send a little snow cloud forward along your view (no placing). It drifts through
+/// Snow Screen (Throw slot since Nov 28; it was a Trap): press to send a little snow cloud forward along your view (no aiming). It drifts through
 /// walls, leaving a tall wall of snow along its path on whatever is below it (<see cref="SnowScreenObject"/>): nobody
 /// sees through it, and enemies wading through it are slowed.
-/// Health modes only.
 /// </summary>
-[AbilityInfo("Send a little snow cloud forward: it drifts through walls, leaving a long, tall wall of snow along its path that nobody can see through. Enemies wading through it are slowed.", DisplayName = "Snow Screen", HealthModesOnly = true)]
-public class SnowScreen : TrapAbility
+[AbilityInfo("Send a little snow cloud forward: it drifts through walls, leaving a long, tall wall of snow along its path that nobody can see through. Enemies wading through it are slowed.", DisplayName = "Snow Screen", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
+public class SnowScreen : ThrowAbility
 {
     [TunableParam("Cloud Speed", 2f, 30f)]
     [SerializeField] private float cloudSpeed = 9f;
 
-    // A press sends the cloud: no hologram and no Action key
+    // A press sends the cloud: no aiming arc and no Action key
     public override bool UsesActionKey    => false;
     public override bool IsAwaitingAction => false;
 

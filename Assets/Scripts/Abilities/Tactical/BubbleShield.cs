@@ -6,7 +6,7 @@ using UnityEngine;
 /// <see cref="PlayerHealth.Shield"/>. Health modes only. (Named BubbleShield: the Bubble donut's visual already owns
 /// the name ShieldBubble.)
 /// </summary>
-[AbilityInfo("A shield that soaks up the next 50 damage you take, for up to 10 s. You glow blue while it's up.", DisplayName = "Armored", HealthModesOnly = true)]
+[AbilityInfo("A shield that soaks up the next 50 damage you take, for up to 10 s. You glow blue while it's up.", DisplayName = "Armored", HealthModesOnly = true, Pools = AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class BubbleShield : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

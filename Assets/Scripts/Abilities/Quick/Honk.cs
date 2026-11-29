@@ -8,7 +8,7 @@ using UnityEngine;
 ///   over (its own player, its props), so every push happens on the right machine.
 /// Shielded players ignore it. The horn is built in code (a cone and a squeeze bulb); a real model can replace it.
 /// </summary>
-[AbilityInfo("HONK! Blasts players and objects in front of you away.")]
+[AbilityInfo("HONK! Blasts players and objects in front of you away.", Pools = AbilityPool.Movement)]
 public class Honk : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

@@ -7,7 +7,7 @@ using UnityEngine;
 /// at the blast. A bomb that is never set off goes off by itself after the bomb's Max Lifetime.
 /// Stays in the Throw slot, so loadouts don't change; the object is still Resources/Object/BoomBomb (<see cref="Bomb"/>).
 /// </summary>
-[AbilityInfo("Tap to toss a sticky bomb. Tap again to blow it up.")]
+[AbilityInfo("Tap to toss a sticky bomb. Tap again to blow it up.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class BoomBomb : ThrowAbility
 {
     public override bool HasUseFx => false;   // Its use is counted at the blast, which has its own effect

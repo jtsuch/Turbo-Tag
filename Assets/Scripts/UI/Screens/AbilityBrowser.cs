@@ -37,14 +37,8 @@ public class AbilityBrowser : MonoBehaviour
         // The list
         listModal = UIKit.Modal(root, "Abilities", new Vector2(1300f, 900f));
         listModal.NoFooter();
-        var list = UIKit.ScrollList(listModal.Body, 12f, UIKit.Pad(8));
-        foreach (AbilitySlot slot in System.Enum.GetValues(typeof(AbilitySlot)))
-        {
-            var head = UIKit.Text(list, $"{slot}  <size=60%><color=#B9B2E0>{SlotHint(slot)}</color></size>", 40f, UIKit.Font.Display, SlotColor(slot));
-            UIKit.Size(head, height: 56f);
-            foreach (var id in AbilityCatalog.InSlot(slot))
-                if (AbilityCatalog.IsAvailable(id)) AddRow(list, slot, id);
-        }
+        list = UIKit.ScrollList(listModal.Body, 12f, UIKit.Pad(8));
+        FillList();
 
         // The clip pop-up (built after the list, so it sits on top of it)
         clipModal = UIKit.Modal(root, "", new Vector2(1000f, 800f));
@@ -117,7 +111,28 @@ public class AbilityBrowser : MonoBehaviour
     }
 
     /// <summary>Opens the list of every ability.</summary>
-    public void OpenList() => listModal.Open();
+    // Only the abilities the room's game mode offers (its pool: AbilityCatalog.IsUsable), refilled on every open so a
+    // mode change in the lobby shows at once (Nov 28: it listed every ability, Grav Ball in S&D among them)
+    public void OpenList()
+    {
+        FillList();
+        listModal.Open();
+    }
+
+    private Transform list;
+
+    private void FillList()
+    {
+        if (list == null) return;
+        for (int i = list.childCount - 1; i >= 0; i--) Destroy(list.GetChild(i).gameObject);
+        foreach (AbilitySlot slot in System.Enum.GetValues(typeof(AbilitySlot)))
+        {
+            var head = UIKit.Text(list, $"{slot}  <size=60%><color=#B9B2E0>{SlotHint(slot)}</color></size>", 40f, UIKit.Font.Display, SlotColor(slot));
+            UIKit.Size(head, height: 56f);
+            foreach (var id in AbilityCatalog.InSlot(slot))
+                if (AbilityCatalog.IsUsable(id)) AddRow(list, slot, id);
+        }
+    }
 
     /// <summary>Opens the pop-up playing <paramref name="id"/>'s clip.</summary>
     public void ShowClip(string id)

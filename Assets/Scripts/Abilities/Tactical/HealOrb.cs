@@ -5,7 +5,7 @@ using UnityEngine;
 /// Heals 50 over 4 s (<see cref="HealingEffect"/>): the teammate under your crosshair (within 25 m, in sight), or
 /// yourself if there isn't one. Health modes only.
 /// </summary>
-[AbilityInfo("Heal 50 over a few seconds: the teammate under your crosshair, or yourself.", DisplayName = "Heal Orb", HealthModesOnly = true)]
+[AbilityInfo("Heal 50 over a few seconds: the teammate under your crosshair, or yourself.", DisplayName = "Heal Orb", HealthModesOnly = true, Pools = AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class HealOrb : QuickAbility
 {
     [TunableParam("Reach", 2f, 60f)]

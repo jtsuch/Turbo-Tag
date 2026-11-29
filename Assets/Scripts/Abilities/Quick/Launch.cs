@@ -4,7 +4,7 @@ using UnityEngine;
 /// Launches the player straight up. Downward velocity is cancelled first so the full impulse
 /// always applies.
 /// </summary>
-[AbilityInfo("Launches you straight up into the sky.")]
+[AbilityInfo("Launches you straight up into the sky.", Pools = AbilityPool.Movement | AbilityPool.Guns)]
 public class Launch : QuickAbility
 {
     // What every screen plays when this is used (each ability owns its own: Ability.PlayUseFx)

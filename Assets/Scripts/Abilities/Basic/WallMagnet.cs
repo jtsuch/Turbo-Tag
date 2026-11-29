@@ -7,7 +7,7 @@ using UnityEngine;
 /// nobody can park on a ceiling forever.
 /// The walking itself lives in PlayerMovement (<see cref="Player.MagnetUp"/>); the turned view in PlayerCam.
 /// </summary>
-[AbilityInfo("Hold to walk on walls and ceilings like they're the floor. Standing still drains the meter slower.")]
+[AbilityInfo("Hold to walk on walls and ceilings like they're the floor. Standing still drains the meter slower.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class WallMagnet : BasicAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

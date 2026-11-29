@@ -6,7 +6,7 @@ using UnityEngine;
 /// you can steer a float but not fly; when nearly still you drift slowly that way. The meter drains only in
 /// the air. Gravity goes through PlayerMovement (<see cref="Player.ZeroGravity"/>), its only writer.
 /// </summary>
-[AbilityInfo("Hold to turn off your gravity and drift. Movement keys gently curve your float.")]
+[AbilityInfo("Hold to turn off your gravity and drift. Movement keys gently curve your float.", Pools = AbilityPool.Movement | AbilityPool.Guns)]
 public class ZeroGravity : BasicAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

@@ -5,7 +5,7 @@ using UnityEngine;
 /// Stomps out an echo: every enemy within <see cref="radius"/> shows through walls for you and your team for a moment
 /// (walls don't stop the echo). The revealed players' map borders pulse. Health modes only.
 /// </summary>
-[AbilityInfo("Stomp: every enemy close by shows through walls for you and your team for a moment.", DisplayName = "Echo Stomp", HealthModesOnly = true)]
+[AbilityInfo("Stomp: every enemy close by shows through walls for you and your team for a moment.", DisplayName = "Echo Stomp", HealthModesOnly = true, Pools = AbilityPool.SearchDestroy)]
 public class EchoStomp : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

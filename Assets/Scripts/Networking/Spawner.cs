@@ -111,7 +111,9 @@ public class Spawner : MonoBehaviour
         var local = Player.Local;
         if (local == null) return;
 
-        GetSpawnPoint(local.Role, out Vector3 position, out Quaternion rotation);
+        // A Respawn Beacon of yours (or your team's) takes this respawn, once, mid-match
+        if (!RespawnBeaconObject.TryUse(local, out Vector3 position, out Quaternion rotation))
+            GetSpawnPoint(local.Role, out position, out rotation);
         local.Teleport(position, rotation);
         if (PlayerCam.Local != null) PlayerCam.Local.SnapTo(rotation.eulerAngles.y);
         local.ProtectSpawn(); // 2 s without damage (a white flash on every screen, no message)

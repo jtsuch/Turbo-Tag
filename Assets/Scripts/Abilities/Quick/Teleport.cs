@@ -5,7 +5,7 @@ using UnityEngine;
 /// floor, beside a wall, under a ceiling, or at full range in open air. If the body doesn't fit there it
 /// steps back along the aim, so it never puts the player inside geometry. Momentum is kept.
 /// </summary>
-[AbilityInfo("Blink to wherever your crosshair points, up to 15 m away.")]
+[AbilityInfo("Blink to wherever your crosshair points, up to 15 m away.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Teleport : QuickAbility
 {
     // What every screen plays when this is used (each ability owns its own: Ability.PlayUseFx)

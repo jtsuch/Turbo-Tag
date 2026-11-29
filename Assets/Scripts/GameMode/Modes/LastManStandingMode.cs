@@ -23,6 +23,9 @@ using PhotonPlayer = Photon.Realtime.Player;
 /// </summary>
 public class LastManStandingMode : FreeForAllMode
 {
+    // No respawns in a round: a Respawn Beacon would do nothing
+    public override bool AllowsAbility(string id) => id != "RespawnBeacon" && base.AllowsAbility(id);
+
     // Score is rounds won; kills earn too (a round can be lost after a good fight)
     public override float XpFromScore(PhotonPlayer player) =>
         NetProps.Of(player, PlayerKeys.Score, 0f) * 40f + MatchStats.Get(player, PlayerKeys.StatKills) * 8f;

@@ -45,8 +45,12 @@ public class InputHandler : MonoBehaviourPun
 
         // Escape while typing in the admin console closes the console, not opens the pause menu
         bool consoleHasEscape = AdminConsole.IsOpen || AdminConsole.ClosedFrame == Time.frameCount;
-        if (!consoleHasEscape && Input.GetKeyDown(Keybinds.Get(InputAction.Pause)) && PauseMenuManager.Instance != null)
-            PauseMenuManager.Instance.Toggle();
+        if (!consoleHasEscape && Input.GetKeyDown(Keybinds.Get(InputAction.Pause)))
+        {
+            // The buy menu open: Escape closes it (and doesn't pause)
+            if (ShopMenu.IsOpen && !PauseMenuManager.IsPaused) ShopMenu.Close();
+            else if (PauseMenuManager.Instance != null) PauseMenuManager.Instance.Toggle();
+        }
 
         bool paused = PauseMenuManager.IsPaused;
 

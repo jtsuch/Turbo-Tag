@@ -38,7 +38,7 @@ public static class Sfx
         var source = Source();
         source.transform.position = position;
         source.spatialBlend = 1f;
-        source.maxDistance = maxDistance;
+        source.maxDistance = maxDistance * Hearing.Range;
         Play(source, kind, volume, pitch);
     }
 
@@ -50,7 +50,7 @@ public static class Sfx
         var source = Source();
         source.transform.position = position;
         source.spatialBlend = 1f;
-        source.maxDistance = maxDistance;
+        source.maxDistance = maxDistance * Hearing.Range;
         source.Stop();
         source.clip = clip;
         source.volume = Mathf.Clamp01(volume);

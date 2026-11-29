@@ -6,7 +6,7 @@ using UnityEngine;
 ///   shooter: raycast → beam (local) + AbilityHandler.BroadcastBeam (others see gun and beam)
 ///   hit player: Player.RequestTimedModifier → their owner applies the size change (size is owner-side)
 /// </summary>
-[AbilityInfo("Zap someone with a growth ray: they grow to double size for 8 seconds. Harder for them to hide!")]
+[AbilityInfo("Zap someone with a growth ray: they grow to double size for 8 seconds. Harder for them to hide!", Pools = AbilityPool.Movement)]
 public class GrowRay : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

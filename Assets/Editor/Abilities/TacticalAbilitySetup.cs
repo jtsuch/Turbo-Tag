@@ -42,7 +42,7 @@ public static class TacticalAbilitySetup
         ("BubbleShield",AbilitySlot.Quick, 45f, 1, 0f, 0f, "SH"),
         ("Bulldozer",   AbilitySlot.Quick, 18f, 1, 0f, 0f, "BD"),
         ("Drone",       AbilitySlot.Quick, 30f, 1, 0f, 0f, "DR"),
-        ("SnowScreen",  AbilitySlot.Trap,  30f, 1, 1f, 15f, "SN"),
+        ("SnowScreen",  AbilitySlot.Throw, 30f, 1, 8f, 20f, "SN"),   // A throwable since Nov 28 (the forces aren't used)
         ("TripWire",    AbilitySlot.Trap,  15f, 3, 3f, 6f,  "TW"), // 3 uses, up to 3 out (Nov 11)
         ("Turret",      AbilitySlot.Trap,  40f, 1, 1f, 8f,  "TU"),
         ("IceWall",     AbilitySlot.Trap,  30f, 1, 1f, 12f, "IW"),
@@ -403,7 +403,7 @@ public static class TacticalAbilitySetup
     private static readonly Dictionary<string, (string field, float value)[]> Overrides = new()
     {
         ["Bulldozer"]    = new[] { ("speed", 20.8f), ("chargeSeconds", 2f), ("damage", 20f), ("stunSeconds", 2f) },
-        ["InkBlast"]     = new[] { ("range", 15.4f) },
+        ["InkBlast"]     = new[] { ("range", 15.4f), ("ballSpeed", 21f) },   // Nov 28: 14 → 21 (+50%)
         ["BubbleShield"] = new[] { ("seconds", 10f) },
         ["EchoStomp"]    = new[] { ("radius", 17.25f) },
     };
@@ -495,6 +495,14 @@ public static class TacticalAbilitySetup
 
     private static void BuildIcons()
     {
+        var list = new List<(string, AbilitySlot, string)>();
+        foreach (var (id, slot, _, _, _, _, letters) in Abilities) list.Add((id, slot, letters));
+        BuildIcons(list);
+    }
+
+    /// <summary>Placeholder icons (a circle in the slot's colour with two letters) for <paramref name="abilities"/>; NewAbilitySetup uses it too.</summary>
+    public static void BuildIcons(IReadOnlyList<(string id, AbilitySlot slot, string letters)> abilities)
+    {
         var theme = UITheme.Current;
         var scene = EditorSceneManager.NewPreviewScene();
         try
@@ -540,7 +548,7 @@ public static class TacticalAbilitySetup
             text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
 
             var tex = new Texture2D(256, 256, TextureFormat.RGBA32, false);
-            foreach (var (id, slot, _, _, _, _, letters) in Abilities)
+            foreach (var (id, slot, letters) in abilities)
             {
                 Color accent = slot switch { AbilitySlot.Basic => theme.cyan, AbilitySlot.Quick => theme.primary, AbilitySlot.Throw => theme.pink, _ => theme.lime };
                 circle.color = accent;
@@ -567,7 +575,7 @@ public static class TacticalAbilitySetup
             Object.DestroyImmediate(tex);
             cam.targetTexture = null;
             Object.DestroyImmediate(rt);
-            log.Add("icons " + Abilities.Length);
+            log.Add("icons " + abilities.Count);
         }
         finally { EditorSceneManager.ClosePreviewScene(scene); }
     }

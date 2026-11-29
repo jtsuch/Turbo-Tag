@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Raise a thick wall of ice to block a lane (20 s). Shoot it down to get through. Health modes only. Behaviour: AbilityObjects/Tactical/IceWallObject.</summary>
-[AbilityInfo("Raise a thick wall of ice to block a lane (20 s). Shoot it down to get through.", DisplayName = "Ice Wall", HealthModesOnly = true)]
+[AbilityInfo("Raise a thick wall of ice to block a lane (20 s). Shoot it down to get through.", DisplayName = "Ice Wall", HealthModesOnly = true, Pools = AbilityPool.SearchDestroy)]
 public class IceWall : TrapAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

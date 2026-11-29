@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Places a trap that turns the ground slick under anyone who comes near.</summary>
-[AbilityInfo("Place a trap that ices the ground under anyone who comes near.")]
+[AbilityInfo("Place a trap that ices the ground under anyone who comes near.", Pools = AbilityPool.Movement)]
 public class IceTrap : TrapAbility
 {
     // While placing, its trigger reach shows round the hologram (Justin, Nov 14)

@@ -7,7 +7,7 @@ using UnityEngine;
 /// jump boost and lift start at half and are upgraded to full (<see cref="Ability.UpgradePower"/>). Going prone while
 /// gliding gives no dive boost (PlayerMovement).
 /// </summary>
-[AbilityInfo("Hold in the air to glide: you fall slowly, steer much better and jumps carry higher.")]
+[AbilityInfo("Hold in the air to glide: you fall slowly, steer much better and jumps carry higher.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Flappy : BasicAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

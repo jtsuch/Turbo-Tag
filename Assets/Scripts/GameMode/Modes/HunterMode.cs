@@ -16,6 +16,9 @@ using PhotonPlayer = Photon.Realtime.Player;
 /// </summary>
 public class HunterMode : GameMode
 {
+    // Dead hiders come back as ghosts, not at a spawn: a Respawn Beacon has nothing to do
+    public override bool AllowsAbility(string id) => id != "RespawnBeacon" && base.AllowsAbility(id);
+
     public override bool DidWin(PhotonPlayer player) => player != null && Won(player);
     // The hunter earns for kills, hiders for every second they lasted
     public override float XpFromScore(PhotonPlayer player) => PlayerRoles.Get(player) == PlayerRole.Hunter
@@ -35,6 +38,7 @@ public class HunterMode : GameMode
     public override string DisplayName  => "Hunter";
     public override bool   UsesRoles    => true;
     public override bool   UsesGuns     => true;
+    public override AbilityPool Pool    => AbilityPool.Movement | AbilityPool.Guns;   // Its own list later (Justin, Nov 28)
     public override bool   AnnouncesTags => false;
     public override string CaughtBanner => "";
     public override string RespawnBanner =>

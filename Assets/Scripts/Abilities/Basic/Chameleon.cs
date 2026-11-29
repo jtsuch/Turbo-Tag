@@ -13,7 +13,7 @@ using UnityEngine;
 /// tile or vertex colour is really there; the old way took the mesh's first material, which on the kit's slabs is the
 /// near-black edge face. Falls back to the material's colour if the render can't be read.
 /// </summary>
-[AbilityInfo("Hold to stick to the next surface you touch and take on its colour. Firing a weapon breaks it.")]
+[AbilityInfo("Hold to stick to the next surface you touch and take on its colour. Firing a weapon breaks it.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Chameleon : BasicAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

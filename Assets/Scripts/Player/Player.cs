@@ -962,4 +962,6 @@ public enum PlayerFlag
     Defusing    = 1 << 15, // Search & Destroy: defusing it (the DefuseBomb animation)
     OnLadder    = 1 << 16, // Climbing a placed ladder: LadderHold on every screen (the gun is put away)
     LadderMoving = 1 << 17, // ...and moving up or down it: LadderClimb
+    RiotShield  = 1 << 18, // Riot Shield up: the shield shows in front, bullets from the front stop on it, the gun is put away
+    SilentSteps = 1 << 19, // Silent Step: no footsteps on any screen
 }

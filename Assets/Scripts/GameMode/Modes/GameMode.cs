@@ -316,7 +316,10 @@ public abstract class GameMode
 
     /// <summary>Whether ability <paramref name="id"/> may be picked in this mode (Pregame, loadouts, Cheats). Search &amp;
     /// Destroy leaves out the swinging grapples and Launch.</summary>
-    public virtual bool AllowsAbility(string id) => id != "UpdraftVent";   // Search & Destroy only (it overrides this)
+    public virtual bool AllowsAbility(string id) => true;   // The ability's pools decide (AbilityPool); a mode excludes extras here
+
+    /// <summary>The ability pool this mode offers (<see cref="AbilityPool"/>; an ability's own pools must include it).</summary>
+    public virtual AbilityPool Pool => AbilityPool.Movement;
 
     /// <summary>Without an economy: the shop opens with the Shop key at any time and not by itself on spawning
     /// (Freeplay); otherwise it opens on each spawn for the Gun Pick Time.</summary>

@@ -9,7 +9,7 @@ using UnityEngine;
 /// is synced so others see it.
 /// </summary>
 [DefaultExecutionOrder(100)] // After PlayerAnimatorController has posed the left arm
-[AbilityInfo("Hold to blast air: it pushes you the opposite way you look. Look down to hover and fly.")]
+[AbilityInfo("Hold to blast air: it pushes you the opposite way you look. Look down to hover and fly.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class LeafBlower : BasicAbility, IPunObservable
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

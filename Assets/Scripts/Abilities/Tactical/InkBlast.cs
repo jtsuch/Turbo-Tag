@@ -8,7 +8,7 @@ using UnityEngine;
 /// Every screen flies its own copy of the ball (<see cref="InkBall"/>) from the same start; the thrower's screen
 /// decides what it hits and pops it everywhere. Health modes only.
 /// </summary>
-[AbilityInfo("Shoot a slow ball of ink: whoever it hits (or anyone close to where it bursts) gets a screen full of ink.", DisplayName = "Ink Blast", HealthModesOnly = true)]
+[AbilityInfo("Shoot a slow ball of ink: whoever it hits (or anyone close to where it bursts) gets a screen full of ink.", DisplayName = "Ink Blast", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class InkBlast : QuickAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)
@@ -16,7 +16,7 @@ public class InkBlast : QuickAbility
     public override AbilityUpgrades.Entry UpgradePath => Upgrades;
 
     [TunableParam("Ball Speed", 4f, 40f)]
-    [SerializeField] private float ballSpeed = 21f;
+    [SerializeField] private float ballSpeed = 21f;   // Nov 28: 50% faster (was 14)
     [TunableParam("Range", 5f, 60f)]
     [SerializeField] private float range = 30f;
     [TunableParam("Splash Radius", 0f, 6f)]

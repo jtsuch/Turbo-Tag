@@ -10,7 +10,7 @@ using UnityEngine;
 /// after <see cref="withdrawCooldown"/>.
 /// </summary>
 [AbilityInfo("Place a camera on a wall. Press again to watch through it (you can't move while watching), and again to stop.",
-             DisplayName = "Camera")]
+             DisplayName = "Camera", Pools = AbilityPool.Movement | AbilityPool.SearchDestroy)]
 public class SpyCamera : TrapAbility
 {
     [Header("Camera")]

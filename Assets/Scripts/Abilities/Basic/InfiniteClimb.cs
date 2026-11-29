@@ -5,7 +5,7 @@ using UnityEngine;
 /// Sets <see cref="Player.SteadyClimbSpeed"/>, which PlayerMovement reads. Duration drains only
 /// while actually climbing.
 /// </summary>
-[AbilityInfo("Hold to climb any wall in front of you at full speed, for as long as the meter lasts.")]
+[AbilityInfo("Hold to climb any wall in front of you at full speed, for as long as the meter lasts.", Pools = AbilityPool.Movement | AbilityPool.Guns)]
 public class InfiniteClimb : BasicAbility
 {
     // Search & Destroy upgrade path: the value at levels 0, 1 and 2 (AbilityUpgrades reads it; Justin's table, Nov 14)

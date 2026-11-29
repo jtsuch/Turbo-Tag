@@ -5,7 +5,7 @@ using UnityEngine;
 /// Bursts the player in the input direction (relative to the camera), or straight where they
 /// are looking with no input. Gravity is suspended for the dash; upward dashes travel less far.
 /// </summary>
-[AbilityInfo("A quick burst in the direction you're moving (or looking).")]
+[AbilityInfo("A quick burst in the direction you're moving (or looking).", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Dash : QuickAbility
 {
     // What every screen plays when this is used (each ability owns its own: Ability.PlayUseFx)

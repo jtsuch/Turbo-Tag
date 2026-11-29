@@ -52,6 +52,7 @@ public static class EditorJobQueue
         ["BuildFracture"] = FractureBuilder.Build,
         ["BuildFoundry"] = FoundryBuilder.Build,
         ["SetupTacticalAbilities"] = TacticalAbilitySetup.Run,
+        ["SetupNewAbilities"] = NewAbilitySetup.Run,
         ["BuildMapThumbnails"] = MapThumbnails.Build,
         ["BuildWindows"] = BuildTools.BuildWindows,
         ["BuildCosmetics"] = CosmeticPrefabBuilder.Build,

@@ -94,6 +94,7 @@ public class PlayerAudio : MonoBehaviour
     // ─── Footsteps ────────────────────────────────────────────────────────────
 
     private bool leftFoot;
+    private const float SilentBelow = 0.7f;   // × the run speed: anything slower makes no footsteps
 
     private void HandleFootsteps()
     {
@@ -106,11 +107,13 @@ public class PlayerAudio : MonoBehaviour
         if (state == Player.MovementState.Climb) { HandleClimbScuffs(mine); return; }
         if ((!grounded && state != Player.MovementState.WallRun) || state == Player.MovementState.Hang) return;
         if (player.IsCaught || player.IsDownAfterTag || player.Role == PlayerRole.Ghost) return;
+        if (player.Has(PlayerFlag.SilentSteps)) return;   // Silent Step: nothing to hear (or see on the visualizer)
         if (mine ? isSliding : movement != null && state == Player.MovementState.Prone && player.Velocity.magnitude > player.Stats.proneSpeed + 1f) return;
 
-        // Check if the player is actually moving horizontally
+        // Moving slowly is silent (Justin, Nov 28): a Riot Shield walk, easing in or out, sneaking; only a normal run
+        // or faster makes steps. Crouch walking stays silent below too
         Vector3 flatVelocity = Vector3.ProjectOnPlane(player.Velocity, Vector3.up);
-        if (flatVelocity.magnitude < 2f) return;
+        if (flatVelocity.magnitude < SilentBelow * player.Stats.walkSpeed) return;
 
         bool isSprinting = state == Player.MovementState.WallRun
                         || flatVelocity.magnitude >= player.Stats.sprintSpeed * 0.8f;
