@@ -39,6 +39,7 @@ public class HealthStationObject : TacticalTrapObject
         pulse -= Time.deltaTime;
         if (pulse > 0f) return;
         pulse = 0.6f;
+        Sfx.Here(SfxKind.Heal, 0.2f, 1.3f);
         Vfx.Burst(local.transform.position + Vector3.up * 1.2f, new Color(0.35f, 1f, 0.5f), 6, 1.5f, 0.12f, 0.5f);
     }
 }

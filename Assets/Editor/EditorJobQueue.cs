@@ -53,6 +53,7 @@ public static class EditorJobQueue
         ["BuildFoundry"] = FoundryBuilder.Build,
         ["SetupTacticalAbilities"] = TacticalAbilitySetup.Run,
         ["SetupNewAbilities"] = NewAbilitySetup.Run,
+        ["SetupFirstPersonArms"] = FirstPersonArmsSetup.Run,
         ["BuildMapThumbnails"] = MapThumbnails.Build,
         ["BuildWindows"] = BuildTools.BuildWindows,
         ["BuildCosmetics"] = CosmeticPrefabBuilder.Build,

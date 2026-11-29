@@ -55,6 +55,7 @@ public class MatchXpCard : MonoBehaviour
         xp.toShare     = afterNeed > 0 ? (float)afterInto / afterNeed : 0f;
         xp.startedAt   = Time.unscaledTime + 0.8f;
         xp.Apply(0f);
+        Announcer.Play(match.won ? "Victory" : "Defeat");
     }
 
     private void Update()
@@ -62,7 +63,7 @@ public class MatchXpCard : MonoBehaviour
         float t = Mathf.Clamp01((Time.unscaledTime - startedAt) / 1.6f);
         if (t <= 0f || shown >= 1f) return;
         Apply(Mathf.SmoothStep(0f, 1f, t));
-        if (t >= 1f && levelAfter > levelBefore) { Sfx.Here(SfxKind.Fanfare, 0.5f); UISound.Play(UISound.Kind.Confirm); }
+        if (t >= 1f && levelAfter > levelBefore) { Sfx.Here(SfxKind.Fanfare, 0.5f); UISound.Play(UISound.Kind.Confirm); Announcer.Play("LevelUp"); }
     }
 
     // 0 → 1 over the fill: with a level up, it runs to the end of the old bar, then the new one fills from empty

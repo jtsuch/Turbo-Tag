@@ -81,6 +81,7 @@ public class TagRoundSummary : MonoBehaviour
         bool me = PlayerRoles.Get(PhotonNetwork.LocalPlayer) == PlayerRole.Hider;
         if (HUDManager.Instance != null)
             HUDManager.Instance.ShowBanner(me ? "<size=70%>YOU'RE THE</size>\nLAST HIDER!" : $"<size=70%>LAST HIDER</size>\n{name}", 3f);
+            Announcer.Play("LastHider");
         Sfx.Here(SfxKind.Horn, 0.7f, 0.8f);
         if (PlayerCam.Local != null) PlayerCam.Local.AddShake(0.35f);
     }

@@ -36,6 +36,7 @@ public class Tracker : BasicAbility
         if (CurrentDuration <= 0.01f) return;
         held = true;
         IsActive = true;
+        if (!RecordedAudio.PlayAbility(Id, "Use", Owner.transform.position, true, 0.6f)) Sfx.Here(SfxKind.Shimmer, 0.35f, 0.7f);
     }
 
     protected override void Deactivate()

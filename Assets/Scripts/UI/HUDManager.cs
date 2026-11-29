@@ -63,6 +63,8 @@ public class HUDManager : MonoBehaviour
         public GameObject UsesBadge;
         public int      LastCharges = -1;
         public float    ReadyPop = -10f;
+        public float    PressedAt = -10f, DeniedAt = -10f;
+        public float    LastMeter = 1f;
     }
     private readonly List<Slot> slots = new();
 
@@ -81,6 +83,7 @@ public class HUDManager : MonoBehaviour
     private void OnDestroy()
     {
         Unsubscribe();
+        AbilityHandler.LocalDenied -= OnDenied;
         if (_instance == this) _instance = null;
     }
 
@@ -386,6 +389,7 @@ public class HUDManager : MonoBehaviour
 
     private void UpdateAbilities()
     {
+        HookDenied();
         float now = Time.unscaledTime;
         foreach (var s in slots)
         {
@@ -403,15 +407,20 @@ public class HUDManager : MonoBehaviour
                 continue;
             }
 
+            float jiggle = CardFeel(s, now);
             if (a is BasicAbility)
             {
                 float fill = a.Readiness;
+                // A full meter again: the same little pop and ping as a use coming back
+                if (s.LastMeter < 0.999f && fill >= 0.999f) { s.ReadyPop = now; ReadyPing(); }
+                s.LastMeter = fill;
                 s.Meter.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(fill), 1f);
                 s.MeterBack.gameObject.SetActive(fill < 0.999f);
                 s.Sweep.fillAmount = 0f;
                 s.Seconds.text = "";
                 s.UsesBadge.SetActive(false);
                 s.Icon.color = Color.white;
+                ApplyCardScale(s, now, jiggle);
                 continue;
             }
 
@@ -430,13 +439,63 @@ public class HUDManager : MonoBehaviour
             s.UsesBadge.SetActive(multiple);
             if (multiple) s.Uses.text = charges.ToString();
 
-            // A pop when a use comes back
-            if (s.LastCharges >= 0 && charges > s.LastCharges) s.ReadyPop = now;
+            // A throw being charged: the sweep fills in the slot's colour as a charge ring
+            if (a is ThrowAbility toss && toss.ChargeFraction > 0f)
+            {
+                s.Sweep.fillAmount = toss.ChargeFraction;
+                s.Sweep.color = UIKit.WithAlpha(s.Accent != null ? s.Accent.color : Theme.pink, 0.45f);
+            }
+
+            // A pop (and a soft ping) when a use comes back; a press-in when one is spent
+            if (s.LastCharges >= 0 && charges > s.LastCharges && Ability.Regenerating) { s.ReadyPop = now; ReadyPing(); }
+            if (s.LastCharges >= 0 && charges < s.LastCharges) s.PressedAt = now;
             s.LastCharges = charges;
-            float pop = Mathf.Clamp01(1f - (now - s.ReadyPop) / 0.25f);
-            float scale = 1f + 0.12f * Mathf.Sin(pop * Mathf.PI);
-            s.Root.GetChild(0).localScale = new Vector3(scale, scale, 1f);
+            ApplyCardScale(s, now, jiggle);
         }
+    }
+
+    // ─── Card feel (Nov 28) ──────────────────────────────────────────────────
+
+    private bool deniedHooked;
+
+    private void HookDenied()
+    {
+        if (deniedHooked) return;
+        deniedHooked = true;
+        AbilityHandler.LocalDenied += OnDenied;
+    }
+
+    private void OnDenied(Ability ability)
+    {
+        foreach (var s in slots)
+            if (s.Ability == ability) s.DeniedAt = Time.unscaledTime;
+        UISound.Play(UISound.Kind.Error);
+    }
+
+    private float lastPing = -10f;
+
+    private void ReadyPing()
+    {
+        if (Time.unscaledTime - lastPing < 0.15f) return;
+        lastPing = Time.unscaledTime;
+        Sfx.Here(SfxKind.Shimmer, 0.22f, 1.6f);
+    }
+
+    // A shake after a denied press (degrees this frame)
+    private float CardFeel(Slot s, float now)
+    {
+        float d = now - s.DeniedAt;
+        return d < 0.3f ? Mathf.Sin(d * 60f) * 9f * (1f - d / 0.3f) : 0f;
+    }
+
+    private static void ApplyCardScale(Slot s, float now, float jiggle)
+    {
+        float pop = Mathf.Clamp01(1f - (now - s.ReadyPop) / 0.25f);
+        float press = Mathf.Clamp01(1f - (now - s.PressedAt) / 0.18f);
+        float scale = 1f + 0.12f * Mathf.Sin(pop * Mathf.PI) - 0.1f * Mathf.Sin(press * Mathf.PI);
+        var card = s.Root.GetChild(0);
+        card.localScale = new Vector3(scale, scale, 1f);
+        card.localRotation = Quaternion.Euler(0f, 0f, jiggle * 0.8f);   // A wobble (the layout owns its position)
     }
 
     // ─── Top ──────────────────────────────────────────────────────────────────
@@ -580,7 +639,12 @@ public class HUDManager : MonoBehaviour
         }
 
         float now = Time.unscaledTime;
-        if (number != lastCountdown && number > 0) { countdownPop = now; Sfx.Here(SfxKind.Hit, 0.7f, number <= 3 ? 0.5f : 0.4f); }
+        if (number != lastCountdown && number > 0)
+        {
+            countdownPop = now;
+            Sfx.Here(SfxKind.Hit, 0.7f, number <= 3 ? 0.5f : 0.4f);
+            if (number <= 3) Announcer.Play("Countdown" + number);
+        }
         lastCountdown = number;
 
         string text = number > 0 ? number.ToString() : now < goUntil ? "GO!" : "";
@@ -656,10 +720,12 @@ public class HUDManager : MonoBehaviour
             case MatchPhase.Active:
                 goUntil = Time.unscaledTime + 0.9f;
                 Sfx.Here(SfxKind.Horn, 0.7f);
+                Announcer.Play(phase == MatchPhase.Active && manager.Mode.UsesRoles && manager.Mode is not TeamMode ? "HuntersReleased" : "Go");
                 if (phase == MatchPhase.Active && manager.Mode.UsesRoles && manager.Mode is not TeamMode) ShowBanner("Hunters released!", 2f);
                 break;
             case MatchPhase.RoundEnd:
                 if (manager.Mode is not SearchDestroyMode) ShowBanner("Round over!", 4f); // S&D says who won and how
+                Announcer.Play("RoundOver");
                 Sfx.Here(SfxKind.Horn, 0.6f, 0.8f);
                 break;
             case MatchPhase.MatchEnd:

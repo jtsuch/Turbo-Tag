@@ -67,6 +67,9 @@ public class RespawnBeaconObject : TacticalTrapObject
     {
         // A slow blink so the placer's team (and anyone looking) can spot it
         if (blinkLight == null) blinkLight = transform.Find("Light");
-        if (blinkLight != null) blinkLight.gameObject.SetActive(Mathf.Repeat(Time.time, 1.2f) < 0.6f);
+        if (blinkLight == null) return;
+        bool on = Mathf.Repeat(Time.time, 1.2f) < 0.6f;
+        if (on && !blinkLight.gameObject.activeSelf) Sfx.At(SfxKind.Tick, transform.position + Vector3.up * 1.4f, 0.25f, 14f, 1.6f);
+        blinkLight.gameObject.SetActive(on);
     }
 }

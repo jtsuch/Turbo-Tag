@@ -54,13 +54,34 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
         usesThisMatch++;
         usesDirty = true;
         var used = Find(abilityId);
+        // The local view: the flipper gestures for the slot (not for the grapples and Leaf Blower, whose left-hand
+        // tool already shows in view)
+        if (photonView.IsMine && used != null && !used.ShowsGrappleGun && !(used is GrappleAbility) && !(used is LeafBlower))
+            FirstPersonArms.For(GetComponent<Player>())?.Play(used);
+        // A small camera beat on the user's screen: a flick up for a throw, a nudge for the rest (Dash, Teleport and
+        // Bulldozer have their own bigger ones)
+        if (photonView.IsMine && used != null && PlayerCam.Local != null && !(used is Dash) && !(used is Teleport) && !(used is Bulldozer))
+        {
+            if (used.Slot == AbilitySlot.Throw) PlayerCam.Local.AddRecoil(0.6f);
+            else if (used.Slot != AbilitySlot.Basic) PlayerCam.Local.AddShake(used.Slot == AbilitySlot.Quick ? 0.06f : 0.04f);
+        }
         if (used == null || used.HasUseFx) photonView.RPC(nameof(RPC_AbilityFx), RpcTarget.All, abilityId);
+        else photonView.RPC(nameof(RPC_AbilityFlick), RpcTarget.Others);
     }
 
     [PunRPC]
     private void RPC_AbilityFx(string abilityId)
     {
-        if (TryGetComponent(out Player player)) Fx.Ability(abilityId, player);
+        if (!TryGetComponent(out Player player)) return;
+        Fx.Ability(abilityId, player);
+        if (player.Animation != null) player.Animation.FlickLeftArm();   // Everyone sees the flipper used
+    }
+
+    // An ability with no effect of its own: still a flick of the flipper on other screens
+    [PunRPC]
+    private void RPC_AbilityFlick()
+    {
+        if (TryGetComponent(out Player player) && player.Animation != null) player.Animation.FlickLeftArm();
     }
 
     private readonly bool[] slotBlocked = new bool[4];
@@ -189,6 +210,9 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
 
     // ─── Input routing (local player) ─────────────────────────────────────────
 
+    /// <summary>The local player pressed an ability that isn't ready (no charges, an empty meter).</summary>
+    public static event System.Action<Ability> LocalDenied;
+
     public void Use(Ability ability, AbilityInputEvent inputEvent)
     {
         if (ability == null || !ability.enabled) return;
@@ -202,6 +226,11 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
             active.Cancel();
             active = null;
         }
+
+        // Pressed with nothing left: the HUD shakes the card and buzzes (Nov 28)
+        if (inputEvent == AbilityInputEvent.Down && photonView.IsMine && !ability.IsAwaitingAction
+            && (ability is BasicAbility basic ? basic.CurrentDuration <= 0.01f : !ability.IsReady))
+            LocalDenied?.Invoke(ability);
 
         ability.HandleInput(inputEvent);
 

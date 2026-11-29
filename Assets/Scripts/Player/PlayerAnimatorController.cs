@@ -207,6 +207,8 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
 
     private void Update()
     {
+        // The local player's first-person arms (made as soon as their camera exists)
+        if (photonView.IsMine && FirstPersonArms.Current == null) FirstPersonArms.For(GetComponent<Player>());
         if (animator == null) return;
         if (photonView.IsMine) SampleLocalState();
         PushToAnimator();
@@ -345,6 +347,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
     /// reload time. PlayerGun calls it on the shooter's copy and from RPC_Reload on everyone else's.</summary>
     public void PlayReload(float seconds)
     {
+        if (photonView.IsMine && FirstPersonArms.Current != null) FirstPersonArms.Current.Reload(CurrentGunId, seconds);
         if (animator == null || throwLayer < 0 || seconds <= 0.05f) return;
         animator.SetFloat(H_ReloadSpeed, ReloadClipLength / seconds);
         animator.CrossFadeInFixedTime("Reload", 0.08f, throwLayer, 0f);
@@ -361,6 +364,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
     /// the draw time of the gun coming out.</summary>
     public void PlayWeaponSwap(float seconds)
     {
+        if (photonView.IsMine && FirstPersonArms.Current != null) FirstPersonArms.Current.Draw(CurrentGunId, seconds);
         if (animator == null || swapLayer < 0 || seconds <= 0.05f) return;
         animator.SetFloat(H_SwapSpeed, SwapClipLength / seconds);
         animator.CrossFadeInFixedTime("WeaponSwap", 0.05f, swapLayer, 0f);
@@ -369,8 +373,11 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
 
     /// <summary>Any copy: a knife swing (right arm, Justin's KnifeSwing clip, on the Swap Layer). PlayerGun calls it on
     /// the swinger's copy (Swing) and everyone else's (RPC_SwingFx).</summary>
+    private string CurrentGunId => TryGetComponent(out Player p) && p.Gun != null && p.Gun.Current != null ? p.Gun.Current.Id : "";
+
     public void PlayKnifeSwing()
     {
+        if (photonView.IsMine && FirstPersonArms.Current != null) FirstPersonArms.Current.OneShot("FP_KnifeSwing", 0f);
         if (animator == null || swapLayer < 0) return;
         animator.CrossFadeInFixedTime("KnifeSwing", 0.04f, swapLayer, 0f);
         swapUntil = Time.time + KnifeClipLength;
@@ -495,6 +502,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
             leftUp  |= ability.RaisesArm || ability.ShowsGrappleGun;
             leftGun |= ability.ShowsGrappleGun;
         }
+        leftUp |= Time.time < flickUntil;   // An ability was just used: the flipper flicks out toward the aim
         leftWeight = Mathf.MoveTowards(leftWeight, leftUp ? 1f : 0f, gunBlendSpeed * Time.deltaTime);
         leftGunWasOut = leftGun || (leftGunWasOut && leftWeight > 0.4f);
         ShowLeftGun(leftGunWasOut);
@@ -592,6 +600,12 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
 
     // After the Animator: swing the left arm (upper arm, then forearm) so the hand points along the aim, by the
     // left arm's weight, and hold the pistol in that hand pointing where the player looks
+    private float flickUntil = -1f;
+
+    /// <summary>Raises the left flipper toward the aim for a moment (any ability use, on every screen: AbilityHandler).
+    /// A stand-in for a real cast clip on the upper-body layer.</summary>
+    public void FlickLeftArm(float seconds = 0.35f) => flickUntil = Mathf.Max(flickUntil, Time.time + seconds);
+
     private void AimLeftArm()
     {
         if (leftWeight <= 0.001f || leftUpperArm == null || leftHandEnd == null) { PlaceLeftHandItem(AimRotation); return; }

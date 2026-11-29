@@ -410,6 +410,32 @@ public static class GreyboxKit
             report.Add($"{(blocked || !floor ? "! " : "  ")}spawn {sp.name}: {(blocked ? "BLOCKED " : "")}{(floor ? "" : "NO FLOOR")}{(!blocked && floor ? "ok" : "")}");
         }
 
+        // Every hole in a floor or roof is a way up or down (Justin, Nov 28: a container under a hatch left no room to
+        // climb through): a standing player must fit on the floor below it, the column up to the hole must be clear, and
+        // the hole's top must be within a ledge grab (6.8 m) of that floor, or have a step under it that leaves room
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (!t.name.StartsWith("Floor-Hole") || !PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject)) continue;   // One check per hole
+            var cols = t.GetComponentsInChildren<Collider>();
+            if (cols.Length == 0) continue;
+            var b = cols[0].bounds;
+            foreach (var c in cols) b.Encapsulate(c.bounds);
+            Vector3 centre = new(b.center.x, b.max.y, b.center.z);
+            if (!Physics.Raycast(centre + Vector3.down * 1.2f, Vector3.down, out RaycastHit below, 40f, mask, QueryTriggerInteraction.Ignore))
+            {
+                report.Add($"  shaft {t.name} at ({centre.x:0}, {centre.y:0}, {centre.z:0}): nothing below (a drop)");
+                continue;
+            }
+            Vector3 feet = below.point + Vector3.up * 0.05f;
+            float rise = centre.y - below.point.y;
+            float clearTop = centre.y - (b.max.y - b.min.y) - 0.05f;   // The underside of the slab round the hole
+            bool standing = !Blocked(feet, Stand, mask);
+            bool column = !Physics.CheckCapsule(feet + Vector3.up * (Radius + 0.05f), new Vector3(feet.x, clearTop - Radius, feet.z), Radius - 0.05f, mask, QueryTriggerInteraction.Ignore);
+            string note = !standing ? "! no room to stand under it" : !column ? "! something blocks the climb up through it"
+                        : rise > 6.8f ? "! out of ledge-grab reach (over 6.8 m): needs a step that leaves headroom" : "ok";
+            report.Add($"{(note.StartsWith("!") ? "" : "  ")}shaft at ({centre.x:0}, {centre.y:0}, {centre.z:0}): {rise:0.0} m up from {below.collider.name}  {note}");
+        }
+
         foreach (var (name, a, b) in gaps)
         {
             float flat = Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));

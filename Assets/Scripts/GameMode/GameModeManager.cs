@@ -437,7 +437,10 @@ public class GameModeManager : MonoBehaviourPunCallbacks
         }
 
         if (targetActor == PhotonNetwork.LocalPlayer.ActorNumber && Player.Local != null)
+        {
             Player.Local.OnTagged(tagger);
+            if (Mode != null && !Mode.UsesGuns) Announcer.Play("Tagged");   // "You're it!" (gun modes: a death, not a tag)
+        }
 
         PlayerTagged?.Invoke(tagger, target);
     }

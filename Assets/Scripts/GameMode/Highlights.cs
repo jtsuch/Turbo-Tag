@@ -181,6 +181,9 @@ public class Highlights : MonoBehaviourPun
         float distance = a != null && b != null ? Vector3.Distance(a.transform.position, b.transform.position) : 0f;
         float score = 10f + (run - 1) * 14f + (headshot ? 5f : 0f) + (knockOff ? 7f : 0f) + Mathf.Min(distance, 80f) * 0.12f;
         string who = NameOf(killer);
+        // The killer's own screen hears it called (multi-kills only)
+        var killerPlayer = PhotonNetwork.CurrentRoom?.GetPlayer(killer);
+        if (run >= 2 && killerPlayer != null) self.photonView.RPC(nameof(RPC_HLStreak), killerPlayer, run);
         string what = run >= 4 ? "Rampage" : run == 3 ? "Triple kill" : run == 2 ? "Double kill"
                     : knockOff ? "Knock-off" : headshot ? "Headshot" : distance > 45f ? "Long shot" : "Takedown";
         Offer(killer, victim, score, $"{what} by {who}");
@@ -214,6 +217,9 @@ public class Highlights : MonoBehaviourPun
         var p = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
         return p != null && !string.IsNullOrEmpty(p.NickName) ? p.NickName : $"Player {actor}";
     }
+
+    [PunRPC]
+    private void RPC_HLStreak(int run) => Announcer.Play(run >= 4 ? "Rampage" : run == 3 ? "TripleKill" : "DoubleKill");
 
     // ─── Capturing a moment (every client) ────────────────────────────────────
 

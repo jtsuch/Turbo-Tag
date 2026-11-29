@@ -31,7 +31,11 @@ public static class Fx
         Vector3 chest = feet + Vector3.up * Mathf.Max(0.8f, player.EyeHeight * 0.6f);
         bool    mine  = player.IsLocal;
         if (!mine && ability.LoudUse) SoundVisualizer.Notify(feet, 1f, player.ActorNumber);
-        ability.PlayUseFx(player, feet, chest, mine);
+        // A recorded use sound (Resources/Sfx/Abilities/{id}_Use) replaces the code-made one; the particles still play
+        bool recorded = RecordedAudio.PlayAbility(id, "Use", chest, mine);
+        if (recorded) Sfx.Muted++;
+        try { ability.PlayUseFx(player, feet, chest, mine); }
+        finally { if (recorded) Sfx.Muted--; }
     }
 
     // ─── Guns ─────────────────────────────────────────────────────────────────

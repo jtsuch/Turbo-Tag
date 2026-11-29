@@ -188,6 +188,7 @@ public class SearchDestroyController : MonoBehaviourPun
                 if (hud != null)
                     hud.ShowBanner($"<color={SearchDestroyMode.TeamColor(winner)}>{SearchDestroyMode.TeamName(winner).ToUpperInvariant()} WINS THE ROUND</color>\n<size=60%>{how}</size>", 4f);
                 Sfx.Here(won ? SfxKind.Fanfare : SfxKind.Horn, 0.7f, won ? 1f : 0.8f);
+                Announcer.Play(SearchDestroyMode.RoundReason == SearchDestroyMode.ReasonDefused ? "BombDefused" : won ? "RoundWin" : "RoundLose");
             }
             lastPhase = phase;
         }
@@ -209,6 +210,7 @@ public class SearchDestroyController : MonoBehaviourPun
             if (bomb == BombState.Planted && phase == MatchPhase.Active)
             {
                 if (hud != null) hud.ShowBanner($"<color=#FF4D6D>BOMB PLANTED</color>\n<size=60%>Site {SearchDestroyMode.Site}</size>", 3f);
+                Announcer.Play("BombPlanted");
                 Sfx.Here(SfxKind.Horn, 0.8f, 1.2f);
                 if (PlayerCam.Local != null) PlayerCam.Local.AddShake(0.25f);
             }

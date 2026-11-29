@@ -649,7 +649,10 @@ public class PlayerGun : MonoBehaviourPun
         lastShootable = null;
         lastDummy = null;
         lastTraceNormal = -dir;
-        return RiotShield.FacePoint(shielded);
+        Vector3 face = RiotShield.FacePoint(shielded);
+        // A clang off the shield (a recorded Sfx/Abilities/RiotShield_Hit wins)
+        if (!RecordedAudio.PlayAbility("RiotShield", "Hit", face, false, 0.9f, 40f)) Sfx.At(SfxKind.Hit, face, 0.8f, 40f, 1.9f);
+        return face;
     }
 
     // The point on segment a-b nearest the line through origin along dir
@@ -742,9 +745,42 @@ public class PlayerGun : MonoBehaviourPun
         var model = ViewModel(id);
         if (model != null)
         {
+            PlaceInHand(gun, model, killcamGun == null);
+            var arms = FirstPersonArms.Current;
+            bool ownReload = arms != null && gun != null && arms.PlayingOwnReload(gun.Id);   // The arms' clip moves it
             model.Drawing = killcamGun != null ? 1f : DrawProgress;
-            model.Apply(killcamGun != null ? -1f : ReloadProgress);
+            model.Apply(killcamGun != null || ownReload ? -1f : ReloadProgress);
         }
+        FirstPersonModel = model != null && model.gameObject.activeInHierarchy ? model.transform : null;
+    }
+
+    /// <summary>Owner: the gun model in first person right now (null when none is shown).</summary>
+    public Transform FirstPersonModel { get; private set; }
+
+    // A gun with a socket on the first-person arms (Gun_{id} under Hand_R, from Blender) is held there, drawn with the
+    // arms; otherwise (or in the killcam) it floats under the camera where it always has
+    private void PlaceInHand(GunInfo gun, GunViewModel model, bool mine)
+    {
+        if (gun == null || gun.Model == null || !viewModels.TryGetValue(gun.Id, out var go) || go == null) return;
+        var arms = FirstPersonArms.Current;
+        var socket = mine && arms != null ? arms.GunSocket(gun.Id) : null;
+        var cam = PlayerCam.Local != null ? PlayerCam.Local.Camera : null;
+        Transform want = socket != null ? socket : cam != null ? cam.transform : null;
+        if (want == null || go.transform.parent == want) return;
+        go.transform.SetParent(want, false);
+        if (socket != null)
+        {
+            go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            go.transform.localScale = Vector3.one * gun.ViewLength / Mathf.Max(0.01f, socket.lossyScale.x);   // Its usual first-person size
+            FirstPersonArms.SetLayer(go.transform);
+        }
+        else
+        {
+            go.transform.SetLocalPositionAndRotation(gun.ViewOffset, Quaternion.identity);
+            go.transform.localScale = Vector3.one * gun.ViewLength;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 0;
+        }
+        model.Capture();
     }
 
     // Others: the gun in the right hand

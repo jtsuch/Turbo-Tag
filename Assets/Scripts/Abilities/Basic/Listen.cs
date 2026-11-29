@@ -23,6 +23,8 @@ public class Listen : BasicAbility
         Owner.Modifiers.Set(Stat.Speed, this, 0f);
         Owner.Modifiers.Set(Stat.Jump, this, 0f);
         Hearing.Range = RangeBoost;
+        if (AudioManager.Instance != null) AudioManager.Instance.MuffleMusic(true);
+        Sfx.Here(SfxKind.Heartbeat, 0.35f, 0.9f);
         if (Body != null) Body.linearVelocity = new Vector3(0f, Body.linearVelocity.y, 0f);
     }
 
@@ -34,6 +36,7 @@ public class Listen : BasicAbility
         Owner.Modifiers.Remove(Stat.Speed, this);
         Owner.Modifiers.Remove(Stat.Jump, this);
         Hearing.Range = 1f;
+        if (AudioManager.Instance != null) AudioManager.Instance.MuffleMusic(false);
     }
 
     protected override void FixedUpdate()
@@ -44,7 +47,9 @@ public class Listen : BasicAbility
 
     private void OnDestroy()
     {
-        if (IsLocal) Hearing.Range = 1f;
+        if (!IsLocal) return;
+        Hearing.Range = 1f;
+        if (AudioManager.Instance != null) AudioManager.Instance.MuffleMusic(false);
     }
 }
 

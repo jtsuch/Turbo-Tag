@@ -56,6 +56,8 @@ public class DecoyCloneObject : TacticalTrapObject
     }
 
     private bool walking = true;
+    private float stepTimer;
+    private static AudioClip[] steps;
 
     private void Update()
     {
@@ -74,6 +76,13 @@ public class DecoyCloneObject : TacticalTrapObject
         {
             walking = false;
             return;
+        }
+        stepTimer -= Time.deltaTime;
+        if (stepTimer <= 0f)
+        {
+            stepTimer = 0.36f;
+            steps ??= Resources.LoadAll<AudioClip>("Sfx/PenguinSteps");
+            if (steps.Length > 0) Sfx.ClipAt(steps[Random.Range(0, steps.Length)], pos + Vector3.up * 0.1f, 0.6f, 32f, Random.Range(0.95f, 1.08f));
         }
         Vector3 next = pos + heading * walkSpeed * Time.deltaTime;
         if (Physics.Raycast(next + Vector3.up * 1.2f, Vector3.down, out RaycastHit ground, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)

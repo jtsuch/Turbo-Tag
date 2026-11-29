@@ -95,6 +95,25 @@ public static class SkyreachBuilder
     private static readonly Vector4 DockRect = new(-16, 24, -120, -96);
 
     private static bool In(Vector4 r, Vector2 c) => Inside(r, c);
+
+    private static HashSet<Vector2> Cells(params (float x, float z)[] cells)
+    {
+        var set = new HashSet<Vector2>();
+        foreach (var (x, z) in cells) set.Add(new Vector2(x, z));
+        return set;
+    }
+
+    /// <summary>
+    /// A mesa's inside as tall halls (Nov 28): floors at 5 and 10 only on the cells listed (galleries, landings,
+    /// bridges, perches), the roof at 15 everywhere except <paramref name="open"/> (a lift shaft), with hatches.
+    /// </summary>
+    private static void HallFloors(Transform g, Vector4 r, HashSet<Vector2> at5, HashSet<Vector2> at10, Vector2[] hatches, System.Func<Vector2, bool> open)
+    {
+        Roof(g, r.x, r.y, r.z, r.w, L5, System.Array.Empty<Vector2>(), c => !at5.Contains(c));
+        Roof(g, r.x, r.y, r.z, r.w, L10, System.Array.Empty<Vector2>(), c => !at10.Contains(c));
+        Roof(g, r.x, r.y, r.z, r.w, L15, hatches, c => open != null && open(c));
+        report.Add($"hall {r}: {at5.Count} cells at 5, {at10.Count} at 10");
+    }
     private static bool InMesa(Vector2 c) => In(WestRect, c) || In(NorthRect, c) || In(EastRect, c);
 
     // ─── Ground ───────────────────────────────────────────────────────────────
@@ -249,10 +268,29 @@ public static class SkyreachBuilder
         wellsW5.Clear(); wellsW10.Clear();
         wellsW5.AddRange(Stairs(g, -68, 24, G, true));
         wellsW10.AddRange(Stairs(g, -68, 48, L5, true));
-        // The U's floors: the West and North mesas share them (the North mesa's own call adds its stairwells)
-        Storeys(g, WestRect, G, (c, s) =>
-            (s < 3 && In(Cave, c)) || c == LiftShaft
-            || (s == 1 && wellsW5.Contains(c)) || (s == 2 && wellsW10.Contains(c)), System.Array.Empty<Vector2>());
+        // Tall halls instead of stacked floors (Justin, Nov 28: "a bunch of massive empty floors"): the inside is one
+        // hall 15 m tall, the cave in it, with only these floors kept: at 5 the stair landings and a bridge across at
+        // z 28 (a container below it is the way up), and a balcony over the cave behind the annex doors (a scaffold up
+        // to it); at 10 a long gallery down the town side from the annex 2 doors north into the North mesa, the stair
+        // landing and the west strip, and a bridge across at z 52 (a two-high container stack below it is the climb)
+        var w5 = Cells((-68, 28), (-68, 36), (-68, 44), (-60, 28), (-52, 28), (-44, 28), (-44, -20), (-44, -12));
+        var w10 = Cells((-44, -4), (-44, 4), (-44, 12), (-44, 20), (-44, 28), (-44, 36), (-44, 44), (-44, 52), (-44, 60), (-44, 68),
+                        (-68, 52), (-68, 60), (-68, 68), (-60, 52), (-52, 52));
+        var westHatch = new Vector2(-44, 60);
+        HallFloors(g, WestRect, w5, w10, new[] { westHatch }, c => c == LiftShaft);
+        // The hall floor: cover to break the long sight line, and the ways up
+        K(g, "Scaffold-4x4x5m", new Vector3(-50, G, -22), 0f);                        // Up to the cave balcony (5)
+        Container(g, -56, G, 22.35f, 0f);                                              // Up to the z 28 bridge (5)
+        Container(g, -56, G, 45.65f, 0f); Container(g, -56, G + ContainerHeight, 45.65f, 0f);   // Up to the z 52 bridge (10)
+        Cubby("West mesa roof hatch", new Vector3(westHatch.x, L15, westHatch.y), "a drop in onto the gallery, a ledge grab out (5 m)");
+        K(g, "Platform-Crawl-8x8m", new Vector3(-56, G, -32), 0f);                     // A crawl hide in the south end
+        Cubby("West hall crawl platform", new Vector3(-56, G, -32), "prone, open at both ends");
+        K(g, "Generator-4x2p5m", new Vector3(-56, G, 8), 0f);
+        K(g, "LCover-4m", new Vector3(-60, G, 62), 0f);
+        K(g, "LCover-4m", new Vector3(-50, G, 34), 180f);
+        K(g, "CrateStack-2x2-3m", new Vector3(-52, G, 66), 0f);
+        Lamp(g, new Vector3(-56, 12f, 28), 24f);
+        Lamp(g, new Vector3(-56, 12f, 56), 24f);
         // The cave: three storeys tall, the lift up through the roof
         KitMover(g, "Cave Lift", new Vector3(LiftShaft.x, G, LiftShaft.y), new Vector3(LiftShaft.x, L15 - 1f, LiftShaft.y), 4f);
         Lamp(g, new Vector3(-56, 8f, -8), 18f);
@@ -320,9 +358,25 @@ public static class SkyreachBuilder
         var wells5 = new List<Vector2>(Stairs(g, 20, 56, G, true));     // 0 → 5 (top z 56)
         var wells10 = new List<Vector2>(Stairs(g, -28, 64, L5, true));  // 5 → 10 (top z 64)
         var hatch = new Vector2(4, 60);
-        Storeys(g, NorthRect, G, (c, s) => (s == 1 && wells5.Contains(c)) || (s == 2 && wells10.Contains(c)), new[] { hatch });
-        Container(g, 4, L10, 66.5f, 0f);   // Under the roof hatch: a climb out (13.5 → 15)
-        Cubby("North mesa roof hatch", new Vector3(hatch.x, L15, hatch.y), "a drop in onto the top storey, a container to climb out");
+        // A tall hall here too: at 5 a gallery along the north (cliff) wall with the stair landings, a strip down the
+        // west end to the upper stairs; at 10 a gallery along the town side (windows over the town), the terrace ramp's
+        // arrival on the east, a perch under the roof hatch, and the west end joining the West mesa's gallery
+        var n5 = Cells((-36, 68), (-28, 68), (-20, 68), (-12, 68), (-4, 68), (4, 68), (12, 68), (20, 68), (28, 68), (36, 68),
+                       (20, 60), (-36, 44), (-36, 52), (-36, 60), (-28, 44), (-28, 52), (-28, 60));
+        var n10 = Cells((-36, 44), (-28, 44), (-20, 44), (-12, 44), (-4, 44), (4, 44), (12, 44), (20, 44), (28, 44), (36, 44),
+                        (36, 52), (36, 60), (4, 52), (4, 60), (-36, 52), (-36, 60), (-36, 68), (-28, 68));
+        HallFloors(g, NorthRect, n5, n10, new[] { hatch }, null);
+        // The hall floor: cover, a crawl hide, and the ways up
+        Container(g, -12, G, 49.65f, 0f); Container(g, -12, G + ContainerHeight, 49.65f, 0f);   // Up to the town gallery (10)
+        K(g, "Scaffold-4x4x5m", new Vector3(28, G, 62), 0f);                           // Up to the north gallery (5)
+        K(g, "Generator-4x2p5m", new Vector3(4, G, 56), 90f);
+        K(g, "LCover-4m", new Vector3(-24, G, 58), 90f);
+        K(g, "PipeRack-8m", new Vector3(34, G, 52), 90f);
+        K(g, "Platform-Crawl-8x8m", new Vector3(-4, G, 60), 0f);
+        Cubby("North hall crawl platform", new Vector3(-4, G, 60), "prone, open at both ends");
+        Lamp(g, new Vector3(-12, 12f, 56), 24f);
+        Lamp(g, new Vector3(20, 12f, 56), 24f);
+        Cubby("North mesa roof hatch", new Vector3(hatch.x, L15, hatch.y), "a drop in onto the gallery, a ledge grab out (5 m)");
         // Faces. South (z 40, the town), from x −40: the inner corner column cut short; the through-run door at x −20;
         // the step blocks at x −28/−36 (climb faces); a squeeze and a niche
         Column(g, "North Mesa S", -35.5f, NorthRect.z, S, "SWS", G, 7f);
@@ -390,7 +444,23 @@ public static class SkyreachBuilder
         var g = Group("East Mesa");
         var wells5 = new List<Vector2>(Stairs(g, 68, -40, G, false));     // 0 → 5, rising south (top z −40)
         var wells10 = new List<Vector2>(Stairs(g, 44, -48, L5, false));   // 5 → 10, rising south (top z −48)
-        Storeys(g, EastRect, G, (c, s) => (s == 1 && wells5.Contains(c)) || (s == 2 && wells10.Contains(c)), System.Array.Empty<Vector2>());
+        // A tall hall: at 5 a walkway from the annex 1 door down the east side and across at z −44 (the lower stairs'
+        // landing, the upper stairs' foot); at 10 a spine down x 52 from the annex 2 doors to the upper stairs' landing
+        // and a perch under a roof hatch. The run-through (z −20) stays clear on the ground
+        var e5 = Cells((68, -4), (68, -12), (68, -20), (60, -20), (60, -28), (60, -36), (60, -44), (52, -44), (68, -44),
+                       (44, -28), (52, -28), (44, -36), (44, -44));
+        var e10 = Cells((44, -4), (52, -4), (52, -12), (52, -20), (52, -28), (52, -36), (52, -44), (52, -52), (44, -52), (52, -60));
+        var eastHatch = new Vector2(52, -60);
+        HallFloors(g, EastRect, e5, e10, new[] { eastHatch }, null);
+        Cubby("East mesa roof hatch", new Vector3(eastHatch.x, L15, eastHatch.y), "a drop in onto the spine, a ledge grab out (5 m)");
+        K(g, "Scaffold-4x4x5m", new Vector3(62, G, -14), 0f);                          // Up to the east walkway (5)
+        Container(g, 60, G, -57.7f, 0f); Container(g, 60, G + ContainerHeight, -57.7f, 0f);    // Up to the spine (10)
+        K(g, "Generator-4x2p5m", new Vector3(60, G, -36), 0f);
+        K(g, "LCover-4m", new Vector3(48, G, -12), 0f);
+        K(g, "LCover-4m", new Vector3(56, G, -64), 180f);
+        K(g, "Platform-Crawl-8x8m", new Vector3(64, G, -66), 0f);
+        Cubby("East hall crawl platform", new Vector3(64, G, -66), "prone, open at both ends");
+        Lamp(g, new Vector3(56, 12f, -30), 24f);
         // Faces. West (x 40, the town): the tunnel door at z −20, a niche, climb faces over the step blocks (z −44/−36)
         Face(g, "East Mesa W", 'W', EastRect.x, EastRect.z, G, "MWM", "PWW", "SWP", "D4WM", "DMC9", "SWS", "DWM", "NWW", "PWM");
         // East (x 72, the cliff path): the tunnel door out at z −20
@@ -573,9 +643,9 @@ public static class SkyreachBuilder
         ("Undercroft South", -20, -60, U),
         ("Undercroft North", -20, 20, U),
         ("Cave",            -60,  -8, G),
-        ("West Mesa 5",     -60,  36, L5),
-        ("North Mesa 10",    12,  52, L10),
-        ("East Mesa 5",      56, -20, L5),
+        ("West Mesa 5",     -56,  28, L5),   // On the hall bridge (Nov 28: the storey floor is gone)
+        ("North Mesa 10",    12,  44, L10),  // On the town gallery
+        ("East Mesa 5",      62, -20, L5),   // On the east walkway
         ("West Roof",       -56,   0, L15),
         ("North Roof",      -20,  56, L15),
         ("East Roof",        60, -36, L15),

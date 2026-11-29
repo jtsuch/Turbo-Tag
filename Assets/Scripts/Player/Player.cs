@@ -496,6 +496,7 @@ public class Player : MonoBehaviourPun, IPunObservable
         Health = TryGetComponent(out PlayerHealth health) ? health : gameObject.AddComponent<PlayerHealth>();
         Gun    = TryGetComponent(out PlayerGun gun)       ? gun    : gameObject.AddComponent<PlayerGun>();
         if (!TryGetComponent(out PlayerFx _)) gameObject.AddComponent<PlayerFx>(); // Jump/land dust for others
+        if (!TryGetComponent(out StatusFx _)) gameObject.AddComponent<StatusFx>(); // Speed trails, stun stars for others
         if (!TryGetComponent(out ShieldBubble _)) gameObject.AddComponent<ShieldBubble>(); // Shield / Bubble, every screen
         if (!TryGetComponent(out HitFlinch _)) gameObject.AddComponent<HitFlinch>();       // Shot reactions on the body
         if (!TryGetComponent(out PlayerEmotes _)) gameObject.AddComponent<PlayerEmotes>(); // Emote bubbles and moves
@@ -964,4 +965,5 @@ public enum PlayerFlag
     LadderMoving = 1 << 17, // ...and moving up or down it: LadderClimb
     RiotShield  = 1 << 18, // Riot Shield up: the shield shows in front, bullets from the front stop on it, the gun is put away
     SilentSteps = 1 << 19, // Silent Step: no footsteps on any screen
+    Stunned     = 1 << 20, // StunnedEffect: stars circle the head on other screens (StatusFx)
 }

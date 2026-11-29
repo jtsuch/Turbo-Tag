@@ -83,8 +83,19 @@ public class AudioManager : MonoBehaviour
         StartCoroutine(CrossfadeTo(new MusicTrack { clip = clip, volume = 1f }));
     }
 
+    private MusicTrack[] defaultPlaylist;
+
     private void StartPlaylist()
     {
+        // The mode's own music if any is in Resources/Music/{mode key} (Nov 28), else the shared playlist
+        defaultPlaylist ??= gamePlaylist;
+        var own = Resources.LoadAll<AudioClip>("Music/" + (MatchRules.GameModeKey ?? ""));
+        if (own != null && own.Length > 0 && !string.IsNullOrEmpty(MatchRules.GameModeKey))
+        {
+            gamePlaylist = System.Array.ConvertAll(own, c => new MusicTrack { clip = c, volume = 1f });
+            lastPlayedIndex = -1;
+        }
+        else gamePlaylist = defaultPlaylist;
         if (playingPlaylist || gamePlaylist == null || gamePlaylist.Length == 0) return;
         playingPlaylist = true;
         StopAllCoroutines();
@@ -149,6 +160,16 @@ public class AudioManager : MonoBehaviour
     {
         if (musicSource != null && !Mathf.Approximately(musicSource.pitch, tempo))
             musicSource.pitch = Mathf.MoveTowards(musicSource.pitch, tempo, Time.unscaledDeltaTime * 0.15f);
+    }
+
+    private AudioLowPassFilter muffle;
+
+    /// <summary>Muffles the music (Listen: the world in focus); false restores it.</summary>
+    public void MuffleMusic(bool on)
+    {
+        if (musicSource == null) return;
+        if (muffle == null) muffle = musicSource.gameObject.GetComponent<AudioLowPassFilter>() ?? musicSource.gameObject.AddComponent<AudioLowPassFilter>();
+        muffle.cutoffFrequency = on ? 700f : 22000f;
     }
 
     public void SetMusicVolume(float volume)

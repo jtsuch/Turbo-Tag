@@ -46,7 +46,7 @@ public static class Sfx
     /// (footsteps: <c>Resources/Sfx/PenguinSteps</c>).</summary>
     public static void ClipAt(AudioClip clip, Vector3 position, float volume = 1f, float maxDistance = 45f, float pitch = 1f)
     {
-        if (clip == null) return;
+        if (clip == null || Muted > 0) return;
         var source = Source();
         source.transform.position = position;
         source.spatialBlend = 1f;
@@ -79,10 +79,15 @@ public static class Sfx
         Play(source, kind, volume, pitch);
     }
 
+    /// <summary>While above 0, nothing plays (an ability with a recorded use sound runs its own effects with its
+    /// code-made sounds muted: <see cref="Fx.Ability"/>).</summary>
+    public static int Muted { get; set; }
+
     private static void Play(AudioSource source, SfxKind kind, float volume, float pitch)
     {
+        if (Muted > 0) return;
         source.Stop();
-        source.clip = Clip(kind);
+        source.clip = RecordedAudio.Kind(kind) ?? Clip(kind);   // A recorded file wins (Resources/Sfx/Kinds/{kind})
         source.volume = Mathf.Clamp01(volume);
         source.pitch = pitch * Random.Range(0.95f, 1.05f); // A little variety on repeats
         source.Play();

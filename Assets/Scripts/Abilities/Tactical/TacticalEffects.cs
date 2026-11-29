@@ -89,6 +89,7 @@ public class StunnedEffect : PlayerEffect
     protected override void OnEffectStart()
     {
         if (!IsLocalEffect) return;
+        player.SetFlag(PlayerFlag.Stunned, true);
         player.Modifiers.Set(Stat.Speed, this, Speed);
         if (player.Gun != null) player.Gun.FireRateMultiplier *= FireRate;
         if (PlayerCam.Local != null) { PlayerCam.Local.AddShake(0.3f); PlayerCam.Local.Dizzy(Mathf.Max(Duration, 0.5f)); }
@@ -137,6 +138,7 @@ public class StunnedEffect : PlayerEffect
     {
         if (screen != null) Destroy(screen.gameObject);
         if (!IsLocalEffect || player == null) return;
+        player.SetFlag(PlayerFlag.Stunned, false);
         player.Modifiers.Remove(Stat.Speed, this);
         if (player.Gun != null) player.Gun.FireRateMultiplier /= FireRate;
     }

@@ -63,6 +63,9 @@ public abstract class ThrowAbility : Ability
 
     private float CurrentForce => Mathf.Lerp(minForce, maxForce, Charge01);
 
+    /// <summary>How charged the throw is (0..1) while the Action key is held; 0 otherwise (the HUD's charge ring).</summary>
+    public float ChargeFraction => Charge01;
+
     // ─── Input ────────────────────────────────────────────────────────────────
 
     public override void HandleInput(AbilityInputEvent inputEvent)
