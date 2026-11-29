@@ -96,6 +96,7 @@ public class PlayerGun : MonoBehaviourPun
         if (player != null && player.Animation != null)
         {
             player.Animation.CancelReload();
+            if (FirstPersonArms.Current != null) FirstPersonArms.Current.StopGunClip();   // The last gun's reload stops
             if (drawTime > 0f && Current != null) player.Animation.PlayWeaponSwap(drawTime);
         }
         bloom         = 0f;
@@ -748,7 +749,8 @@ public class PlayerGun : MonoBehaviourPun
             PlaceInHand(gun, model, killcamGun == null);
             var arms = FirstPersonArms.Current;
             bool ownReload = arms != null && gun != null && arms.PlayingOwnReload(gun.Id);   // The arms' clip moves it
-            model.Drawing = killcamGun != null ? 1f : DrawProgress;
+            bool inHand = killcamGun == null && arms != null && gun != null && arms.GunSocket(gun.Id) != null;
+            model.Drawing = killcamGun != null || inHand ? 1f : DrawProgress;   // In the flipper the draw clip moves it
             model.Apply(killcamGun != null || ownReload ? -1f : ReloadProgress);
         }
         FirstPersonModel = model != null && model.gameObject.activeInHierarchy ? model.transform : null;
@@ -770,7 +772,7 @@ public class PlayerGun : MonoBehaviourPun
         go.transform.SetParent(want, false);
         if (socket != null)
         {
-            go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            go.transform.SetLocalPositionAndRotation(Vector3.zero, FirstPersonArms.SocketRotation);
             go.transform.localScale = Vector3.one * gun.ViewLength / Mathf.Max(0.01f, socket.lossyScale.x);   // Its usual first-person size
             FirstPersonArms.SetLayer(go.transform);
         }

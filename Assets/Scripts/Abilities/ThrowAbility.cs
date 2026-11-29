@@ -227,6 +227,7 @@ public abstract class ThrowAbility : Ability
         {
             heldVisual = VisualProxy.Create(prefab, throwOrigin);
             heldVisual.transform.SetLocalPositionAndRotation(HeldOffset, held);
+            FirstPersonArms.TryHold(heldVisual.transform, true, held, new Vector3(0f, 0.02f, 0.06f));   // In the left flipper
             return;
         }
         // Other players: in the left hand, the arm held out forward (PlayerAnimatorController raises it for

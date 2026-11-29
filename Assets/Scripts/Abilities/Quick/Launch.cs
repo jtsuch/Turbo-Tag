@@ -7,6 +7,7 @@ using UnityEngine;
 [AbilityInfo("Launches you straight up into the sky.", Pools = AbilityPool.Movement | AbilityPool.Guns)]
 public class Launch : QuickAbility
 {
+    public override float CastDelay => 0.08f;   // a burst: barely any wind-up
     // What every screen plays when this is used (each ability owns its own: Ability.PlayUseFx)
     public override void PlayUseFx(Player player, Vector3 feet, Vector3 chest, bool mine)
     {

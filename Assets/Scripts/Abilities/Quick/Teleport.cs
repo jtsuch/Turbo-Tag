@@ -8,6 +8,7 @@ using UnityEngine;
 [AbilityInfo("Blink to wherever your crosshair points, up to 15 m away.", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Teleport : QuickAbility
 {
+    public override float CastDelay => 0.1f;   // a snap
     // What every screen plays when this is used (each ability owns its own: Ability.PlayUseFx)
     public override void PlayUseFx(Player player, Vector3 feet, Vector3 chest, bool mine)
     {

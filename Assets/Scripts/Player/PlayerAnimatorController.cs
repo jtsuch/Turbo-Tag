@@ -526,6 +526,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
     // ─── Left hand (abilities) ────────────────────────────────────────────────
 
     private GameObject leftGunFirstPerson, leftGunThirdPerson;
+    private bool leftGunInHand;
     private Transform  leftUpperArm, leftForearm, leftHandEnd;
     private Quaternion leftGunViewRotation = Quaternion.identity; // The pistol's angle relative to the view
     private float      leftWeight;
@@ -594,6 +595,9 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
         {
             bool fp = show && photonView.IsMine && !watchingCamera;
             if (leftGunFirstPerson.activeSelf != fp) leftGunFirstPerson.SetActive(fp);
+            // In the left flipper once the first-person arms exist (it floated under the camera before)
+            if (fp && !leftGunInHand)
+                leftGunInHand = FirstPersonArms.TryHold(leftGunFirstPerson.transform, true, leftGunViewRotation, new Vector3(0f, 0.02f, 0.06f));
         }
         if (leftGunThirdPerson != null && leftGunThirdPerson.activeSelf != show) leftGunThirdPerson.SetActive(show);
     }

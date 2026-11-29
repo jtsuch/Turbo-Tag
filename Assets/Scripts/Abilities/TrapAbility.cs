@@ -253,12 +253,23 @@ public abstract class TrapAbility : Ability
     private void TryPlace()
     {
         if (!canPlace) return;
-
-        var placed = PhotonNetwork.Instantiate(ResourcePath, targetPosition, targetRotation, 0,
-            SpawnData.Create(Vector3.zero, power * Owner.AbilityPower, Owner.photonView.ViewID, ObjectTunableOverrides(), UpgradePower));
-
+        // The place animation first (Justin, Nov 29): the cooldown and animation start now, the object a beat later
+        Vector3 at = targetPosition;
+        Quaternion facing = targetRotation;
         Cancel();
         StartCooldown();
+        StartCoroutine(PlaceAfter(PlaceDelay, at, facing));
+    }
+
+    /// <summary>Seconds between the click and the object appearing (the flipper sets it down).</summary>
+    protected virtual float PlaceDelay => 0.18f;
+
+    private System.Collections.IEnumerator PlaceAfter(float delay, Vector3 at, Quaternion facing)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        if (Owner == null || Owner.IsCaught) yield break;
+        var placed = PhotonNetwork.Instantiate(ResourcePath, at, facing, 0,
+            SpawnData.Create(Vector3.zero, power * Owner.AbilityPower, Owner.photonView.ViewID, ObjectTunableOverrides(), UpgradePower));
         if (placed != null) Track(placed);
         OnPlaced(placed);
     }

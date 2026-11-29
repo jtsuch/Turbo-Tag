@@ -83,7 +83,8 @@ public static class GunCatalog
         },
         new GunInfo
         {
-            Id = "Pistol", Name = "Pebble", Slot = GunSlot.Secondary,
+            Id = "Pistol", Name = "Pebble", Model = "Guns/Pistol", Slot = GunSlot.Secondary,   // Nov 29: its own prefab (was the grapple's pistol)
+            ViewOffset = new Vector3(0.34f, -0.32f, 0.55f), ViewLength = 0.5f, WorldLength = 0.55f,
             Description = "The free sidearm. Accurate semi-auto: eight body shots or four headshots.",
             Damage = 14f, HeadshotMultiplier = 2.25f, FireInterval = 0.18f, Automatic = false,
             Magazine = 12, ReloadTime = 1.3f, Range = 150f, Spread = 0f, AirSpread = 1.5f, Recoil = 1.1f,

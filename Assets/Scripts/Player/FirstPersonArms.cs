@@ -104,7 +104,45 @@ public class FirstPersonArms : MonoBehaviour
         animator.CrossFadeInFixedTime(state, 0.05f, 0, 0f);
         oneShot = state;
         oneShotUntil = Time.time + length / speed - 0.06f;
+        loopState = null;   // When it ends, blend back into the loop (it left the gun tilted on its last frame)
     }
+
+    /// <summary>A new gun in hand (bought, picked up, swapped): any reload or draw of the last one stops at once.</summary>
+    public void StopGunClip()
+    {
+        if (oneShot != null && (oneShot.StartsWith("FP_Reload") || oneShot.StartsWith("FP_Draw") || oneShot == "FP_WeaponSwap"))
+        {
+            oneShot = null;
+            loopState = null;
+        }
+    }
+
+    // ─── Holding things (guns use their sockets; everything else a hand) ───────
+
+    /// <summary>
+    /// Puts <paramref name="item"/> in a flipper (drawn with the arms): <paramref name="viewRotation"/> and
+    /// <paramref name="viewOffset"/> are how it sits relative to the view when the flipper points ahead, as it was
+    /// posed under the camera. False (nothing changed) without the arms.
+    /// </summary>
+    public bool Hold(Transform item, bool left, Quaternion viewRotation, Vector3 viewOffset, float scale = 1f)
+    {
+        if (item == null || !bones.TryGetValue(left ? "Hand_L" : "Hand_R", out var hand)) return false;
+        if (item.parent != hand) item.SetParent(hand, false);
+        item.SetLocalPositionAndRotation(SocketRotation * viewOffset, SocketRotation * viewRotation);
+        item.localScale = Vector3.one * scale / Mathf.Max(0.01f, hand.lossyScale.x / transform.lossyScale.x);
+        SetLayer(item);
+        return true;
+    }
+
+    /// <summary>The local player's arms holding <paramref name="item"/> if they exist (see <see cref="Hold"/>).</summary>
+    public static bool TryHold(Transform item, bool left, Quaternion viewRotation, Vector3 viewOffset, float scale = 1f) =>
+        local != null && local.root != null && local.Hold(item, left, viewRotation, viewOffset, scale);
+
+    /// <summary>
+    /// A gun's turn inside its socket: the socket bones point down the barrel along their Y with Z up (Blender's bone
+    /// axes), the gun prefabs along Z with Y up.
+    /// </summary>
+    public static readonly Quaternion SocketRotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
 
     /// <summary>Where gun <paramref name="gunId"/> sits in the right flipper (Gun_{id} under Hand_R), or null.</summary>
     public Transform GunSocket(string gunId) => bones.TryGetValue("Gun_" + gunId, out var t) ? t : null;
@@ -204,7 +242,7 @@ public class FirstPersonArms : MonoBehaviour
     private string LoopFor()
     {
         if (player.Has(PlayerFlag.Planting) || player.Has(PlayerFlag.Defusing)) return "FP_PlantDefuse";
-        if (player.Has(PlayerFlag.RiotShield)) return "FP_ShieldHold";
+        if (player.Has(PlayerFlag.RiotShield)) return Pick("FP_Hold_RiotShield", "FP_ShieldHold");
         if (player.Has(PlayerFlag.HoldingBomb)) return "FP_BombHold";
 
         var abilities = player.Abilities;
@@ -323,13 +361,18 @@ public class FirstPersonArms : MonoBehaviour
 
         recoil = Mathf.MoveTowards(recoil, 0f, dt * 6f);
         float kick = recoil * recoil;
-        motion.localPosition = tune.offset + bob + swayPos + Vector3.up * (airLift + dip - low - sprintBlend) + Vector3.back * kick * 0.025f;
+        // Each gun's hold brought to the same place on screen (FirstPersonArmsSetup measures them into the tuning)
+        var held = HoldingGun ? player.Gun.Current : null;
+        Vector3 gunWant = held != null ? tune.GunOffset(held.Id) : Vector3.zero;
+        gunShift = Vector3.MoveTowards(gunShift, gunWant, dt * 0.8f);
+        motion.localPosition = tune.offset + gunShift + bob + swayPos + Vector3.up * (airLift + dip - low - sprintBlend) + Vector3.back * kick * 0.025f;
         motion.localRotation = Quaternion.Euler(sprintBlend * 250f - kick * 3f, 0f, -swayPos.x * 120f);   // Tilt into the turn, down when sprinting, up on a shot
         motion.localScale = Vector3.one * tune.scale;
         UpdateOutfit();
     }
 
     private float sprintBlend, recoil;
+    private Vector3 gunShift;
 
     // Each shot kicks the arms back and up with the gun (heavier guns kick more), springing back
     private void OnFired()
@@ -348,7 +391,7 @@ public class FirstPersonArms : MonoBehaviour
         var model = gun.FirstPersonModel;
         if (model == null) return;
         foreach (var t in model.GetComponentsInChildren<Transform>(true))
-            if (t.name == "Magazine") { t.SetPositionAndRotation(prop.position, prop.rotation); break; }
+            if (t.name == "Magazine") { t.SetPositionAndRotation(prop.position, prop.rotation * SocketRotation); break; }   // Bone axes → gun axes
     }
 
     // ─── Skin and outfit ──────────────────────────────────────────────────────
@@ -403,6 +446,19 @@ public class FirstPersonArms : MonoBehaviour
         }
         foreach (var a in go.GetComponentsInChildren<Animator>(true)) Destroy(a);
         SetLayer(go.transform);
+        // Bare flipper tips on a sleeve use the body's skin: the player's colour like the flippers
+        var map = PenguinSkins.Texture(skinShown);
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].name.StartsWith("PenguinSkin")) continue;
+                r.GetPropertyBlock(block, i);
+                if (map != null) block.SetTexture(BaseMapId, map); else block.Clear();
+                r.SetPropertyBlock(block, i);
+            }
+        }
         return go;
     }
 

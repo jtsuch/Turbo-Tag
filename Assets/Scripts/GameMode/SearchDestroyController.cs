@@ -373,6 +373,7 @@ public class SearchDestroyController : MonoBehaviourPun
             heldFirstPerson.localScale = Vector3.one * 0.4f;
             heldFirstPerson.localPosition = new Vector3(0.36f, -0.36f, 0.68f);
             heldFirstPerson.localRotation = Quaternion.Euler(-15f, -20f, 0f);
+            FirstPersonArms.TryHold(heldFirstPerson, false, Quaternion.Euler(-15f, -20f, 0f), new Vector3(0f, 0.03f, 0.06f), 0.4f);   // In the right flipper
         }
         if (heldFirstPerson != null && heldFirstPerson.gameObject.activeSelf != fp) heldFirstPerson.gameObject.SetActive(fp);
 

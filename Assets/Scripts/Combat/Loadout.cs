@@ -324,7 +324,7 @@ public class Loadout : MonoBehaviour
         {
             SetSlot(gun.Slot, gun.Id);
             PlayerPrefs.SetString(gun.Slot == GunSlot.Primary ? PrimaryPref : SecondaryPref, gun.Id);
-            Select(gun.Slot, 0f);
+            Select(gun.Slot, DrawTime);   // Pulled out like a weapon swap (stops a reload in progress)
             UISound.Play(UISound.Kind.Confirm);
             // Picking a primary in the free pick is the choice made: the shop closes (a pistol keeps it open)
             if (gun.Slot == GunSlot.Primary && FreePicking) { freePickUntil = 0f; ShopMenu.Close(); }
@@ -341,7 +341,7 @@ public class Loadout : MonoBehaviour
         bought.Add(new Purchase { Kind = Kind.Gun, Id = gun.Id, Price = gun.Price });
         SetSlot(gun.Slot, gun.Id);
         ammo.Remove(gun.Id);
-        Select(gun.Slot, 0f);
+        Select(gun.Slot, DrawTime);   // Pulled out like a weapon swap (stops a reload in progress)
         UISound.Play(UISound.Kind.Confirm);
     }
 

@@ -61,6 +61,7 @@ public class LeafBlower : BasicAbility, IPunObservable
             Vector3 p = t.localPosition;
             Quaternion r = t.localRotation;
             if (p.x > 0f) { t.localPosition = new Vector3(-p.x, p.y, p.z); t.localRotation = new Quaternion(r.x, -r.y, -r.z, r.w); }
+            viewRotation = t.localRotation;
         }
     }
 
@@ -112,9 +113,15 @@ public class LeafBlower : BasicAbility, IPunObservable
         }
     }
 
+    private Quaternion viewRotation = Quaternion.identity;
+    private bool inHand;
+
     private void ShowBlower(bool show)
     {
         if (firstPersonModel != null && firstPersonModel.activeSelf != show) firstPersonModel.SetActive(show);
+        // Your own view: in the left flipper (it floated under the camera before the first-person arms)
+        if (show && !inHand && IsLocal && firstPersonModel != null)
+            inHand = FirstPersonArms.TryHold(firstPersonModel.transform, true, viewRotation, new Vector3(0f, 0.03f, 0.05f));
         if (thirdPersonModel != null && thirdPersonModel.activeSelf != show) thirdPersonModel.SetActive(show);
         if (airVFX != null && airVFX.activeSelf != show) airVFX.SetActive(show);
 

@@ -100,7 +100,8 @@ public class Honk : QuickAbility
         if (horn == null) horn = BuildHorn();
         horn.SetActive(true);
         hornUntil = Time.time + 0.55f;
-        // In front of the face (your own screen sees it at the bottom right of the view)
+        // Your own view: in the left flipper; everyone else sees it in front of the face
+        if (IsLocal && FirstPersonArms.TryHold(horn.transform, true, Quaternion.identity, new Vector3(0f, 0.04f, 0.1f))) return;
         Vector3 right = Vector3.Cross(Vector3.up, direction).normalized;
         horn.transform.SetPositionAndRotation(origin + direction * 0.7f + right * 0.25f - Vector3.up * 0.25f,
             Quaternion.LookRotation(direction));

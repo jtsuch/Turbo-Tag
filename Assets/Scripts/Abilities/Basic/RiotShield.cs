@@ -75,6 +75,8 @@ public class RiotShield : BasicAbility
         if (shield == null) return;
         if (shield.activeSelf != up) shield.SetActive(up);
         if (!up) return;
+        // Your own view: on the left flipper's handle, at the arms' scale (other screens see it in front of the body)
+        if (IsLocal && FirstPersonArms.TryHold(shield.transform, true, Quaternion.identity, new Vector3(0.12f, 0.05f, 0.08f), 0.42f)) return;
         // Held flat in front, upright whatever the body does
         Vector3 forward = Vector3.ProjectOnPlane(Owner.transform.forward, Vector3.up).normalized;
         shield.transform.SetPositionAndRotation(FacePoint(Owner), Quaternion.LookRotation(forward));

@@ -8,6 +8,7 @@ using UnityEngine;
 [AbilityInfo("A quick burst in the direction you're moving (or looking).", Pools = AbilityPool.Movement | AbilityPool.Guns | AbilityPool.SearchDestroy)]
 public class Dash : QuickAbility
 {
+    public override float CastDelay => 0.06f;   // a burst: barely any wind-up
     // What every screen plays when this is used (each ability owns its own: Ability.PlayUseFx)
     public override void PlayUseFx(Player player, Vector3 feet, Vector3 chest, bool mine)
     {

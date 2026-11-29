@@ -9,7 +9,7 @@ public class FirstPersonArmsTuning : ScriptableObject
 {
     [Header("Placement (camera space, metres)")]
     [Tooltip("Moves the whole rig: x right, y up, z forward. Negative z pulls the arms back toward you.")]
-    public Vector3 offset = new(0f, -0.035f, -0.07f);
+    public Vector3 offset = Vector3.zero;   // Round 2 poses sit where they belong (Nov 29)
     [Tooltip("Size of the whole rig.")]
     [Range(0.5f, 1.5f)] public float scale = 1f;
 
@@ -26,6 +26,23 @@ public class FirstPersonArmsTuning : ScriptableObject
     public float crouchDrop = 0.025f;
     [Tooltip("Lowered while sprinting without a gun pose of its own (metres), and tilted.")]
     public float sprintDrop = 0.035f;
+
+    [Header("Per gun (measured by Set Up First-Person Arms; adjust by hand if you like)")]
+    [Tooltip("Moves the arms while each gun is held, so every gun sits at the same height and distance on screen.")]
+    public GunPlacement[] guns = new GunPlacement[0];
+
+    [System.Serializable]
+    public struct GunPlacement
+    {
+        public string gunId;
+        public Vector3 offset;
+    }
+
+    public Vector3 GunOffset(string gunId)
+    {
+        foreach (var g in guns) if (g.gunId == gunId) return g.offset;
+        return Vector3.zero;
+    }
 
     private static FirstPersonArmsTuning cached;
 

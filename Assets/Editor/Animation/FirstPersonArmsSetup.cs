@@ -30,6 +30,50 @@ public static class FirstPersonArmsSetup
         "FP_ShieldHold", "FP_AimLeft", "FP_BombHold", "FP_PlantDefuse",
     };
 
+    // Round 2's loops: every hold, sprint and movement loop (one-shots are the uses, reloads, draws, jump, land…)
+    private static bool IsLoop(string name) =>
+        Loops.Contains(name) || name.StartsWith("FP_Hold_") || name.EndsWith("Sprint")
+        || name is "FP_Walk" or "FP_Sprint" or "FP_Fall" or "FP_Slide" or "FP_Crawl" or "FP_Climb" or "FP_LedgeHang"
+                or "FP_WallRunLeft" or "FP_WallRunRight";
+
+    private const string SleeveFolder = "Assets/Resources/Player/FirstPersonSleeves";
+
+    // Each outfit's first-person sleeve: its materials are the outfit's own (matched by name in the outfit's FBX or the
+    // cosmetics' materials), the body's skin for any bare flipper tip; no animation import
+    private static void SetUpSleeves(List<string> log)
+    {
+        if (!Directory.Exists(SleeveFolder)) return;
+        var skin = AssetDatabase.LoadAssetAtPath<Material>(SkinPath);
+        foreach (string path in Directory.GetFiles(SleeveFolder, "FP_Sleeve_*.fbx"))
+        {
+            string p = path.Replace('\\', '/');
+            string id = Path.GetFileNameWithoutExtension(p).Substring("FP_Sleeve_".Length);
+            if (!(AssetImporter.GetAtPath(p) is ModelImporter importer)) continue;
+            importer.importAnimation = false;
+            importer.importCameras = false;
+            importer.importLights = false;
+            importer.animationType = ModelImporterAnimationType.Generic;
+            var candidates = new List<Material>();
+            foreach (var a in AssetDatabase.LoadAllAssetsAtPath($"Assets/Resources/Cosmetics/Meshes/{id}.fbx")) if (a is Material m) candidates.Add(m);
+            foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/Resources/Cosmetics" }))
+                candidates.Add(AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid)));
+            int mapped = 0;
+            foreach (var a in AssetDatabase.LoadAllAssetsAtPath(p))
+            {
+                if (!(a is Material own)) continue;
+                // Blender adds ".001"-style suffixes to duplicated materials: match on the name without one
+                string bare = System.Text.RegularExpressions.Regex.Replace(own.name, @"\.\d{3}$", "");
+                Material target = own.name.StartsWith("PenguinSkin") ? skin
+                                : candidates.Find(c => c != null && c.name == own.name) ?? candidates.Find(c => c != null && c.name == bare);
+                if (target == null) { log.Add($"  ! sleeve {id}: no material named {own.name}"); continue; }
+                importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), own.name), target);
+                mapped++;
+            }
+            importer.SaveAndReimport();
+            log.Add($"  sleeve {id}: {mapped} materials");
+        }
+    }
+
     [MenuItem("Turbo Tag/Animation/Set Up First-Person Arms")]
     public static void Run()
     {
@@ -50,7 +94,7 @@ public static class FirstPersonArmsSetup
             int bar = name.LastIndexOf('|');
             if (bar >= 0) name = name.Substring(bar + 1);
             take.name = name;
-            take.loopTime = Loops.Contains(name);
+            take.loopTime = IsLoop(name);
             take.loopPose = false;
             clips.Add(take);
         }
@@ -112,6 +156,8 @@ public static class FirstPersonArmsSetup
         var b = new Bounds();
         foreach (var r in saved.GetComponentsInChildren<Renderer>(true)) b.Encapsulate(r.bounds);
         log.Add($"  bounds {b.center:F2} size {b.size:F2}");
+        SetUpSleeves(log);
+
         // The live tuning asset (placement and motion), made once and then left to Justin's tweaks
         const string tuningPath = "Assets/Resources/Player/FirstPersonArmsTuning.asset";
         if (AssetDatabase.LoadAssetAtPath<FirstPersonArmsTuning>(tuningPath) == null)
@@ -121,8 +167,90 @@ public static class FirstPersonArmsSetup
         }
         foreach (var t in saved.GetComponentsInChildren<Transform>(true))
             if (t.name.StartsWith("Gun_") || t.name == "Prop_Mag") log.Add($"  socket {t.name}");
+        MeasureGuns(saved, AssetDatabase.LoadAssetAtPath<FirstPersonArmsTuning>(tuningPath), log);
         AssetDatabase.SaveAssets();
         Write(log);
+    }
+
+    /// <summary>
+    /// Every gun on the same spot on screen (Justin, Nov 29: the Blizzard, Avalanche and pistols sat higher, the pistols
+    /// close to the face): each gun's hold is posed, the gun put in its socket, and its middle measured from the eye.
+    /// The arms then move while that gun is held (the tuning's per-gun offsets) so every gun's middle sits in the same
+    /// direction as the rifles' average across, its top at the same height on screen (TopSlope below the crosshair),
+    /// and no gun's grip nearer the eye than MinGrip.
+    /// </summary>
+    private const float MinGrip = 0.6f;
+    private const float TopSlope = -0.13f;   // tan of the angle below the crosshair the top of every gun reaches
+
+    private static void MeasureGuns(GameObject armsPrefab, FirstPersonArmsTuning tuning, List<string> log)
+    {
+        if (tuning == null) return;
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        var measured = new List<(string id, Vector3 grip, Vector3 middle, Vector3 top)>();
+        try
+        {
+            var arms = (GameObject)Object.Instantiate(armsPrefab);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(arms, scene);
+            var animator = arms.GetComponentInChildren<Animator>();
+            foreach (var gun in GunCatalog.All)
+            {
+                if (gun.Model == null) continue;
+                Transform socket = null;
+                foreach (var t in arms.GetComponentsInChildren<Transform>(true)) if (t.name == "Gun_" + gun.Id) socket = t;
+                AnimationClip hold = null;
+                foreach (var c in animator.runtimeAnimatorController.animationClips) if (c.name == "FP_Hold_" + gun.Id) hold = c;
+                var prefab = Resources.Load<GameObject>(gun.Model);
+                if (socket == null || hold == null || prefab == null) continue;
+                hold.SampleAnimation(animator.gameObject, 0f);
+                var model = (GameObject)Object.Instantiate(prefab, socket, false);
+                model.transform.localRotation = FirstPersonArms.SocketRotation;
+                model.transform.localScale = Vector3.one * gun.ViewLength / socket.lossyScale.x;
+                Bounds? b = null;
+                foreach (var r in model.GetComponentsInChildren<Renderer>())
+                {
+                    if (b == null) b = r.bounds; else { var x = b.Value; x.Encapsulate(r.bounds); b = x; }
+                }
+                // The point of the model seen highest on screen (camera at the origin looking along +Z)
+                Vector3 top = b != null ? b.Value.center : Vector3.forward; float best = float.MinValue;
+                foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (mf.sharedMesh == null || !mf.sharedMesh.isReadable && mf.sharedMesh.vertexCount == 0) continue;
+                    foreach (var vtx in mf.sharedMesh.vertices)
+                    {
+                        var w = mf.transform.TransformPoint(vtx);
+                        if (w.z > 0.2f && w.y / w.z > best) { best = w.y / w.z; top = w; }
+                    }
+                }
+                Object.DestroyImmediate(model);
+                if (b == null) continue;
+                measured.Add((gun.Id, socket.position, b.Value.center, top));
+            }
+        }
+        finally { UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene); }
+        if (measured.Count == 0) return;
+
+        // The target direction: the rifles' average (they read best); the knife and pistols come to it
+        var rifles = new HashSet<string> { "AR", "SMG", "LMG", "Shotgun", "LongRifle", "Sniper" };
+        float u = 0f; int n = 0;
+        foreach (var m in measured)
+        {
+            if (!rifles.Contains(m.id)) continue;
+            u += m.middle.x / m.middle.z; n++;
+        }
+        if (n == 0) return;
+        u /= n;
+        var list = new List<FirstPersonArmsTuning.GunPlacement>();
+        foreach (var (id, grip, middle, top) in measured)
+        {
+            float dz = Mathf.Max(0f, MinGrip - grip.z);                 // Nothing close to the face
+            Vector3 c = middle + new Vector3(0f, 0f, dz);
+            var offset = new Vector3(u * c.z - c.x, TopSlope * (top.z + dz) - top.y, dz);
+            list.Add(new FirstPersonArmsTuning.GunPlacement { gunId = id, offset = offset });
+            log.Add($"  gun {id}: middle {middle:F2} grip z {grip.z:F2} → offset {offset:F3}");
+        }
+        tuning.guns = list.ToArray();
+        EditorUtility.SetDirty(tuning);
+        log.Add($"  gun target: across {u:F2}, top {TopSlope:F2}");
     }
 
     private static void Write(List<string> log)
