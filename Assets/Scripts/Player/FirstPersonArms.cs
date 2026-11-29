@@ -289,10 +289,12 @@ public class FirstPersonArms : MonoBehaviour
         if (abilities == null) return null;
         var basic = abilities.GetEquipped(AbilitySlot.Basic);
         if (basic == null || !basic.enabled) return null;
-        if (basic is BasicAbility held && held.Readiness < 0.999f && Has("FP_Hold_" + held.Id) && HeldNow(held))
-            return "FP_Hold_" + held.Id;
-        if (basic.ShowsGrappleGun || (basic is LeafBlower && basic.RaisesArm)) return Has("FP_AimLeft") ? "FP_AimLeft" : null;
-        return null;
+        if (basic is RiotShield) return null;   // Its own hold, both arms (the gun is put away)
+        bool inUse = basic.ShowsGrappleGun || (basic is LeafBlower && basic.RaisesArm) || (basic is BasicAbility b && b.InUse);
+        if (!inUse) return null;
+        // Its own clip, else the left flipper held out (a grapple's web, a magnet...): never left on the gun
+        if (Has("FP_Hold_" + basic.Id)) return "FP_Hold_" + basic.Id;
+        return Has("FP_AimLeft") ? "FP_AimLeft" : null;
     }
 
     // ─── Right arm lowered while a throw or trap is in the left hand: the gun can't fire (Justin, Nov 29) ──
@@ -360,15 +362,6 @@ public class FirstPersonArms : MonoBehaviour
 
     private string Pick(string want, string fallback) => Has(want) ? want : fallback;
 
-    // A Basic ability counts as held while its meter is draining (the abilities don't all say so)
-    private float lastMeter = 1f;
-    private bool HeldNow(BasicAbility ability)
-    {
-        float meter = ability.Readiness;
-        bool draining = meter < lastMeter - 0.0005f;
-        lastMeter = meter;
-        return draining;
-    }
 
     private void OnJumped()
     {

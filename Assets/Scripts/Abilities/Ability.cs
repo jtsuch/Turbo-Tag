@@ -207,6 +207,9 @@ public abstract class Ability : MonoBehaviour
 
     protected virtual void OnDisable() => Cancel();
 
+    /// <summary>False: counting a use plays no first-person gesture (the ability plays its own at the right moment).</summary>
+    public virtual bool GestureOnUse => true;
+
     /// <summary>
     /// Where something launched from the hand starts and which way it goes: from the left flipper (on the user's own
     /// screen; else a hand's place left of and below the eye), aimed to cross the crosshair at what it points at.

@@ -28,10 +28,13 @@ public class NukeSequence : MonoBehaviourPun
     [SerializeField] private float     explosionRadius = 70f;
     [Tooltip("Speed (m/s) a body right at the bomb is thrown at.")]
     [TunableParam("Centre Speed", 5f, 300f)]
-    [SerializeField] private float     centreSpeed     = 85f;
+    [SerializeField] private float     centreSpeed     = 106f;   // ×1.25 (Justin, Nov 29)
     [Tooltip("Speed (m/s) at the very edge of the radius.")]
     [TunableParam("Edge Speed", 0f, 50f)]
     [SerializeField] private float     edgeSpeed       = 4f;
+    [Tooltip("How fast the push falls off: 2.2 gives ~26 m/s half way out (a Boom Bomb's push) and under 9 m/s in the outer quarter.")]
+    [TunableParam("Falloff", 1f, 6f)]
+    [SerializeField] private float     falloff         = 2.2f;
     [SerializeField] private LayerMask affectedLayers;
 
     [Header("Audio")]
@@ -80,7 +83,7 @@ public class NukeSequence : MonoBehaviourPun
     private void Update()
     {
         if (!isActive) return;
-        if (AoeDebug.On && aoe == null) aoe = AoeDebug.Sphere(transform.position, explosionRadius, new Color(1f, 0.35f, 0.25f), "Nuke (85 m/s centre, ~6.5 half way, 4 edge)", 0f, transform);
+        if (AoeDebug.On && aoe == null) aoe = AoeDebug.Sphere(transform.position, explosionRadius, new Color(1f, 0.35f, 0.25f), "Nuke (106 m/s centre, ~26 half way, 4 edge)", 0f, transform);
 
         // Every screen counts down (the owner's beeps keep it in step); the owner decides
         timeRemaining -= Time.deltaTime;
@@ -139,9 +142,32 @@ public class NukeSequence : MonoBehaviourPun
         display.text = $"<mspace=0.62em>{seconds / 60:00}:{seconds % 60:00}</mspace>";
         // Blinks in the last seconds
         display.alpha = timeRemaining > fastBeepThreshold || Mathf.Repeat(timeRemaining, 0.5f) > 0.2f ? 1f : 0.35f;
-        var cam = Camera.main;
-        if (cam != null) display.transform.rotation = Quaternion.LookRotation(display.transform.position - cam.transform.position, Vector3.up);
     }
+
+    // Faces whoever is reading it, upright to their view, after their camera has moved this frame
+    private void LateUpdate()
+    {
+        if (display == null || !display.gameObject.activeInHierarchy) return;
+        var cam = PlayerCam.Local != null && PlayerCam.Local.Camera != null ? PlayerCam.Local.Camera : Camera.main;
+        if (cam == null) return;
+        Transform c = cam.transform;
+        display.transform.rotation = Quaternion.LookRotation(c.forward, c.up);   // Square to the screen
+    }
+
+    // ─── For the side alert ───────────────────────────────────────────────────
+
+    public static readonly System.Collections.Generic.List<NukeSequence> Live = new();
+    public float TimeLeft => Mathf.Max(0f, timeRemaining);
+    public bool Counting => isActive;
+    public float FastBelow => fastBeepThreshold;
+
+    private void OnEnable()
+    {
+        if (!Live.Contains(this)) Live.Add(this);
+        NukeAlert.Ensure();
+    }
+
+    private void OnDisable() => Live.Remove(this);
 
     // The blast's reach as a sphere (it reaches up and down too, not just along the floor): a faint see-through blue
     // shell, both faces drawn (Sprites/Default culls nothing) so it shows from inside as well
@@ -258,8 +284,8 @@ public class NukeSequence : MonoBehaviourPun
         float distance = away.magnitude;
         if (distance > explosionRadius) return;
         float t = 1f - distance / explosionRadius;
-        // Fifth power: half way out is barely above the edge nudge (~6.5 m/s), a quarter of the way in ~23 m/s
-        float speed = Mathf.Lerp(edgeSpeed, centreSpeed, t * t * t * t * t) * Mathf.Sqrt(power);
+        // Power 2.2: ~106 m/s at the bomb, ~26 half way (a Boom Bomb's shove), ~9 a quarter in from the edge, 4 at it
+        float speed = Mathf.Lerp(edgeSpeed, centreSpeed, Mathf.Pow(t, falloff)) * Mathf.Sqrt(power);
         Vector3 direction = distance > 0.5f ? away / distance : Vector3.up;
         direction = (direction + Vector3.up * 0.5f).normalized; // Up and away
         WorldFx.Push(body, direction * speed, ForceMode.VelocityChange, photonView.OwnerActorNr, "Nuke");

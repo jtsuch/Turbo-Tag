@@ -56,7 +56,7 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
         var used = Find(abilityId);
         // The local view: the flipper gestures for the slot (not for the grapples and Leaf Blower, whose left-hand
         // tool already shows in view)
-        if (photonView.IsMine && used != null && !used.ShowsGrappleGun && !(used is GrappleAbility) && !(used is LeafBlower))
+        if (photonView.IsMine && used != null && used.GestureOnUse && !used.ShowsGrappleGun && !(used is GrappleAbility) && !(used is LeafBlower))
         {
             float gesture = FirstPersonArms.For(GetComponent<Player>())?.Play(used) ?? 0f;
             // Quick, throw and trap uses: the right arm lifts the gun out of the way while the left one works, so it

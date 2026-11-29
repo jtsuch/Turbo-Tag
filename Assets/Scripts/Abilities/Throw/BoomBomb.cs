@@ -21,6 +21,7 @@ public class BoomBomb : ThrowAbility
     private Bomb live;     // The bomb out in the world, until it goes off
     private bool tracking; // A bomb was out (so its blast, however it happens, starts the cooldown)
 
+    public override bool GestureOnUse     => false;   // The throw shows on the toss (first press), not the blast
     public override bool UsesActionKey    => false;
     public override bool IsAwaitingAction => false;
 
@@ -50,6 +51,12 @@ public class BoomBomb : ThrowAbility
         tracking = true;
         Sfx.At(SfxKind.Toss, origin.position, 0.8f);
         if (Owner.Animation != null) Owner.Animation.PlayThrow();
+        // First person: the left flipper throws it, and the gun waits for the throw to finish
+        if (IsLocal && FirstPersonArms.Current != null)
+        {
+            float gesture = FirstPersonArms.Current.Play(this);
+            if (Owner.Gun != null) Owner.Gun.HoldFire(Mathf.Max(gesture, 0.3f));
+        }
     }
 
     // Once the bomb is gone (set off, or its max lifetime ran out) the cooldown starts

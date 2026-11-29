@@ -11,14 +11,23 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public class BoxObject : MonoBehaviourPun
 {
-    [Tooltip("Mass (kg): heavy, so a player walking into it doesn't push it around.")]
-    [SerializeField] private float mass = 60f;
+    [Tooltip("Mass (kg): light enough that a Boom Bomb shoves it (Justin, Nov 29), with drag so it doesn't skate.")]
+    [SerializeField] private float mass = 6f;
+    [Tooltip("Health against bullets.")]
+    [SerializeField] private float health = 250f;
 
     [Header("Audio")]
     [SerializeField] private AudioClip impactSound;
     [SerializeField] private float minImpactSpeed = 2f;  // m/s — filters out gentle grazes
     [SerializeField] private float audioRadius    = 15f;
     [SerializeField] private float audioVolume    = 1f;
+
+    private void Awake()
+    {
+        float size = 0.5f;
+        foreach (var c in GetComponentsInChildren<Collider>()) size = Mathf.Max(size, c.bounds.extents.magnitude);
+        Shootable.Ensure(gameObject, health, size);
+    }
 
     private void Start()
     {
@@ -28,6 +37,8 @@ public class BoxObject : MonoBehaviourPun
         body.isKinematic = false;
         body.useGravity = true;
         body.mass = mass;
+        body.linearDamping = 0.6f;
+        body.angularDamping = 1.5f;
         body.interpolation = RigidbodyInterpolation.Interpolate;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         body.WakeUp();

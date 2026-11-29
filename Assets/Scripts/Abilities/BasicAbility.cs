@@ -22,6 +22,9 @@ public abstract class BasicAbility : Ability
     /// <summary>True while the ability is in use and draining its duration.</summary>
     protected bool IsActive { get; set; }
 
+    /// <summary>True while the ability is being used (its meter draining).</summary>
+    public bool InUse => IsActive;
+
     public override float Readiness => MaxDuration <= 0f ? 1f : Mathf.Clamp01(CurrentDuration / MaxDuration);
 
     /// <summary>The full meter in seconds as set on the prefab, for descriptions.</summary>
