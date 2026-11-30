@@ -106,7 +106,7 @@ public class HunterKit : MonoBehaviourPun
         var mode = manager != null ? manager.Mode : null;
         if (Class == null || pickChanged) { Class = HunterClasses.Chosen; Tool = HunterClasses.ChosenTool; pickChanged = false; }
         bool wasInPlay = InPlay;
-        InPlay = mode != null && mode.HasHunterClasses && player.Role == PlayerRole.Hunter && !player.IsCaught
+        InPlay = mode != null && mode.HasHunterClass(player.Owner) && !player.IsCaught
                  && manager.Phase == MatchPhase.Active;
         if (InPlay && !wasInPlay) SyncPick();
         WatchTags();

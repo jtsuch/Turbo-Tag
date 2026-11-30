@@ -217,7 +217,7 @@ public class HunterClassPicker : MonoBehaviour
 
         bool setup = phase == MatchPhase.Countdown || phase == MatchPhase.Hiding;
         bool fresh = phase == MatchPhase.Active && Time.time - becameHunterAt < NewHunterWindow;
-        bool allowed = role == PlayerRole.Hunter && (setup || fresh) && !PauseMenuManager.IsPaused;
+        bool allowed = role == PlayerRole.Hunter && mode.HasHunterClass(local.Owner) && (setup || fresh) && !PauseMenuManager.IsPaused;
         if (allowed && Input.GetKeyDown(Keybinds.Get(InputAction.HunterClass))) dismissed = !dismissed;
 
         if (allowed && !dismissed) Open(); else Close();

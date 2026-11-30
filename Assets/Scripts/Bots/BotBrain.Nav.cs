@@ -35,10 +35,22 @@ public partial class BotBrain
         path.Clear();
     }
 
+    private Player charge;   // A hunter's run straight through a nearby hider (set by the mode each think)
+
     private void Navigate()
     {
         moveDir = Vector3.zero;
         if (linkActive) { DoLink(); return; }
+        if (charge != null && Alive(charge) && self.CanMove)
+        {
+            // Full speed at them and on past (aiming beyond them, so it never slows to "arrive" short of the touch)
+            Vector3 to = Flat(charge.transform.position - transform.position);
+            Vector3 through = charge.transform.position + charge.Velocity * 0.2f + to * 2.5f;
+            Face(to, 0f);
+            Steer(through, true, 1f, guard: true);
+            Controls.Sprint = true;
+            return;
+        }
         if (!hasGoal || !self.CanMove) { CheckStuck(false); return; }
         if (Arrived) { CheckStuck(false); return; }
 

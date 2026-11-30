@@ -35,6 +35,7 @@ public partial class BotBrain
         var mode = manager.Mode;
         var role = self.Role;
         shootAt = null;
+        charge = null;
         target = null; targetSeen = false; targetDistance = 999f;
         threat = null; threatDistance = 999f;
 
@@ -264,12 +265,11 @@ public partial class BotBrain
             target = best;
             targetDistance = Vector3.Distance(best.transform.position, transform.position);
             targetSeen = s.seen && bestAge < 0.3f;
-            if (targetSeen && targetDistance < 4f && Mathf.Abs(best.transform.position.y - transform.position.y) < 1.5f)
+            if (targetSeen && targetDistance < 8f && Mathf.Abs(best.transform.position.y - transform.position.y) < 1.5f)
             {
-                // Right on them: straight in for the touch
+                // Close and in sight: sprint straight through them for the touch (every frame: BotBrain.Nav)
                 Stop();
-                Steer(best.transform.position + best.Velocity * 0.25f, true);
-                Face(best.transform.position - transform.position, 0f);
+                charge = best;
             }
             else if (bestAge < 2f) GoTo(targetSeen ? best.transform.position + best.Velocity * 0.5f : s.at, 0.5f, true);
             else

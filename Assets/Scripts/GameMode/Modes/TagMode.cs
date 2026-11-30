@@ -163,6 +163,9 @@ public class TagMode : GameMode
 
         foreach (var p in players)
             PlayerRoles.Set(p, hunters.Contains(p.ActorNumber) ? PlayerRole.Hunter : PlayerRole.Hider);
+        var starting = new int[hunters.Count];
+        hunters.CopyTo(starting);
+        NetProps.SetRoom(RoomKeys.RoundHunters, starting);   // Only these have a hunter class this round
 
         served.UnionWith(hunters);
         var servedArray = new int[served.Count];
@@ -341,6 +344,19 @@ public class TagMode : GameMode
     // Rules can switch abilities off for one side
     public override bool CanUseAbilities(PlayerRole role, MatchPhase phase) =>
         !InHunterRoom(role, phase) && CanMove(role, phase) && (role == PlayerRole.Hunter ? MatchRules.HunterAbilities : MatchRules.HiderAbilities);
+
+    // Tagged hiders who turn hunter: no class, the hider's ability rules (they keep hunter speed to chase)
+    public override bool HasHunterClass(PhotonPlayer player) =>
+        PlayerRoles.Get(player) == PlayerRole.Hunter && StartedAsHunter(player);
+
+    public override PlayerRole AbilityRole(PhotonPlayer player)
+    {
+        var role = PlayerRoles.Get(player);
+        return role == PlayerRole.Hunter && !StartedAsHunter(player) ? PlayerRole.Hider : role;
+    }
+
+    private static bool StartedAsHunter(PhotonPlayer player) =>
+        player != null && System.Array.IndexOf(NetProps.Room(RoomKeys.RoundHunters, new int[0]), player.ActorNumber) >= 0;
 
     public override float SpeedMultiplier(PlayerRole role) =>
         role == PlayerRole.Hunter ? MatchRules.HunterSpeedMultiplier : 1f;

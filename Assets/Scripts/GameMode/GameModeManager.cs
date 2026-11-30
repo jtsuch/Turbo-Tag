@@ -235,13 +235,13 @@ public class GameModeManager : MonoBehaviourPunCallbacks
 
     public bool CanMove(Player player) => Mode == null || Mode.CanMove(player.Role, Phase);
 
-    public bool CanUseAbilities(Player player) => Mode == null || Mode.CanUseAbilities(player.Role, Phase);
+    public bool CanUseAbilities(Player player) => Mode == null || Mode.CanUseAbilities(Mode.AbilityRole(player.Owner), Phase);
 
     /// <summary>Combined mode and rule multiplier applied to the player's ability cooldowns.</summary>
     public float SpeedMultiplier(Player player) => Mode != null ? Mode.SpeedMultiplier(player.Role) : 1f;
 
     public float CooldownMultiplier(Player player) =>
-        (Mode != null ? Mode.CooldownMultiplier(player.Role) : 1f) * MatchRules.GlobalCooldownMultiplier;
+        (Mode != null ? Mode.CooldownMultiplier(Mode.AbilityRole(player.Owner)) : 1f) * MatchRules.GlobalCooldownMultiplier;
 
     public string PhaseLabel => Mode != null ? Mode.GetPhaseLabel(Phase) : "";
 

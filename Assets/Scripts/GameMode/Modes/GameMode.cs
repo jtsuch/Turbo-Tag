@@ -392,6 +392,15 @@ public abstract class GameMode
     /// <summary>Hunters pick a class and a left-click tool while the hiders hide (HunterClasses, HunterKit).</summary>
     public virtual bool HasHunterClasses => false;
 
+    /// <summary>
+    /// This player hunts with a class (passive, tool, picker): a hunter in a mode with classes. Tag: only the round's
+    /// starting hunters; a tagged hider who turns hunter keeps a hider's kit (Justin, Nov 29).
+    /// </summary>
+    public virtual bool HasHunterClass(PhotonPlayer player) => HasHunterClasses && PlayerRoles.Get(player) == PlayerRole.Hunter;
+
+    /// <summary>The role whose ability rules (on/off, cooldowns) apply to this player (Tag: a turned hider keeps the hider's).</summary>
+    public virtual PlayerRole AbilityRole(PhotonPlayer player) => PlayerRoles.Get(player);
+
     /// <summary>Extra points per second a hider earns while a hunter is within <see cref="DangerRange"/> (Tag: 1, so 2 a second in all).</summary>
     public virtual float DangerPointsPerSecond => 0f;
     public virtual float DangerRange => 12f;

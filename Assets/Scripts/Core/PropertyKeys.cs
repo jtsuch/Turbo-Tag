@@ -25,7 +25,8 @@ public static class RoomKeys
     public const string DiscHolder    = "Match_DiscHolder";    // Keep Away: actor holding the disc (-1: loose)
     public const string Modifier      = "Match_Modifier";      // This round's RoundModifiers id ("" none)
     public const string CountdownLead = "Match_CountdownLead";
-    public const string Highlight     = "Match_Highlight";     // The end-of-match highlight's id (Highlights), 0 none
+    public const string Highlight     = "Match_Highlight";
+    public const string RoundHunters  = "Match_RoundHunters";  // int[]: who started this Tag round as a hunter (only they have a hunter class)     // The end-of-match highlight's id (Highlights), 0 none
     public const string ForcedLoadout = "Match_ForcedLoadout"; // string[4]: the abilities everyone has this match (the Pregame vote), or empty
     public const string RaceCloseAt   = "Match_RaceCloseAt";   // Race: network time the race closes (set when the first player finishes), 0 none // Seconds at the start of a countdown before its numbers (modifier announcement + buy pause)
     public const string IntroStart    = "Match_IntroStart";    // PhotonNetwork.Time the map intro began (0: not yet)

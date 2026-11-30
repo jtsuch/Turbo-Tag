@@ -75,7 +75,7 @@ public class HunterToolHud : MonoBehaviour
         var seen = new System.Collections.Generic.List<string>();
         foreach (var p in Participants.All)
         {
-            if (PlayerRoles.Get(p) != PlayerRole.Hunter) continue;
+            if (!manager.Mode.HasHunterClass(p)) continue;   // Turned hiders have no class
             var cls = HunterClasses.Find(NetProps.Of(p, PlayerKeys.HunterClass, ""));
             if (cls == null) continue;
             string tag = $"<color=#{ColorUtility.ToHtmlStringRGB(cls.Color)}>{cls.Name.ToUpperInvariant()}</color>";
@@ -91,7 +91,7 @@ public class HunterToolHud : MonoBehaviour
         var local = Player.Local;
         var kit = HunterKit.Local;
         UpdateHunterInfo(manager, local);
-        bool show = mode != null && mode.HasHunterClasses && local != null && kit != null && local.Role == PlayerRole.Hunter
+        bool show = mode != null && local != null && kit != null && mode.HasHunterClass(local.Owner)
                     && (manager.Phase == MatchPhase.Hiding || manager.Phase == MatchPhase.Active) && !HunterClassPicker.IsOpen;
         if (root.activeSelf != show) root.SetActive(show);
         if (!show) return;
