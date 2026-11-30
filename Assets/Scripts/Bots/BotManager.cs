@@ -50,7 +50,10 @@ public class BotManager : MonoBehaviour
         {
             if (Player.Find(bot.ActorNumber) != null) continue;
             // Added during a match: admitted like a person joining (a fresh score, the mode's role)
-            if (NetProps.Of(bot, PlayerKeys.MatchId, 0) != NetProps.Room(RoomKeys.MatchId, 0)) JoinInProgress.AdmitBot(bot);
+            // (Only once the match is running: arriving with everyone, they keep the roles Pregame dealt)
+            var gm = GameModeManager.Instance;
+            if (gm != null && gm.Phase != MatchPhase.Waiting && NetProps.Of(bot, PlayerKeys.MatchId, 0) != NetProps.Room(RoomKeys.MatchId, 0))
+                JoinInProgress.AdmitBot(bot);
             DealLoadout(bot);
             Spawner.Instance.SpawnBot(bot.ActorNumber);   // All at once: they arrive during the fly-over
         }

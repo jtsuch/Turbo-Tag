@@ -875,6 +875,8 @@ public class Player : MonoBehaviourPun, IPunObservable
         if (!IsLocal || IsBot) StartCoroutine(HideBodyUntilRespawn());   // The host's own bots too
     }
 
+    private static readonly object DownHold = new();
+
     private IEnumerator HideBodyUntilRespawn()
     {
         var hidden = new List<Renderer>();
@@ -885,8 +887,8 @@ public class Player : MonoBehaviourPun, IPunObservable
             hidden.Add(r);
         }
         if (col != null) col.enabled = false;
-        bool heldStill = IsBot && IsLocal && Body != null && !Body.isKinematic;   // No collider: don't let it fall away
-        if (heldStill) Body.isKinematic = true;
+        bool heldStill = IsBot && IsLocal;   // No collider: don't let it fall away (held, not kinematic)
+        if (heldStill) Hold(DownHold, BodyHold.Frozen | BodyHold.NoGravity);
         IsDownAfterTag = true;
 
         // No respawn coming (the tag ended the match): stay hidden until the scene changes
@@ -901,7 +903,7 @@ public class Player : MonoBehaviourPun, IPunObservable
 
         foreach (var r in hidden) if (r != null) r.enabled = true;
         if (col != null) col.enabled = true;
-        if (heldStill && Body != null) Body.isKinematic = false;
+        if (heldStill) Release(DownHold);
         IsDownAfterTag = false;
     }
 

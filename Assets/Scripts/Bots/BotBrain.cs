@@ -116,10 +116,28 @@ public partial class BotBrain : MonoBehaviour
             Think(manager);
         }
         Navigate();
+        LetGoOfLongHangs();
         Stance();
         UpdatePlan();
         UpdateFire();
         Look();
+    }
+
+    // Hanging off a ledge is only ever a moment on the way up (Justin, Nov 30: hunters hung on ledges for ages, when a
+    // ledge had no room to pull up onto). A hunter lets go at once off a move; anyone lets go after a beat on one
+    private float hangingSince = -1f;
+
+    private void LetGoOfLongHangs()
+    {
+        if (self.State != Player.MovementState.Hang) { hangingSince = -1f; return; }
+        if (hangingSince < 0f) hangingSince = Time.time;
+        bool onAMove = linkActive && (link.kind == BotNavData.LinkKind.Climb || link.kind == BotNavData.LinkKind.LedgeGrab);
+        float limit = onAMove ? 1.3f : self.Role == PlayerRole.Hunter ? 0.2f : 0.8f;
+        if (Time.time - hangingSince < limit) return;
+        Controls.Move = new Vector2(0f, -1f);   // S: drop off
+        Controls.Grab = false;
+        if (onAMove) EndLink(true);             // That ledge can't be pulled up onto: off for a while
+        hangingSince = Time.time;
     }
 
     // ─── Respawns and phases ──────────────────────────────────────────────────

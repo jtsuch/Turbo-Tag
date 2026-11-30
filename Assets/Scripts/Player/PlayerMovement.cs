@@ -157,6 +157,32 @@ public class PlayerMovement : MonoBehaviourPun
     {
         if (!photonView.IsMine) return;
         HandleDiscreteInput();
+        ReachForLedge();
+    }
+
+    // ─── Forgiving ledge grabs (Justin, Nov 30) ───────────────────────────────
+    // Still only with F (ledges are a place to hide: never grabbed by themselves), but F no longer needs perfect timing:
+    // a press up to LedgeGrabBuffer before reaching a ledge, or F held through a jump or a climb, grabs as soon as one is
+    // in reach. After letting go of a ledge, F has to be let go of before it grabs again. In the air, a prompt shows
+    // when a ledge is in reach (the person's own screen).
+    private const float LedgeGrabBuffer = 0.5f;
+    private float grabBufferedAt = -10f;
+    private bool grabLocked;
+    private float nextLedgeProbe;
+    private bool ledgeInReach;
+
+    private void ReachForLedge()
+    {
+        if (grabLocked && !input.GrabHeld) grabLocked = false;
+        bool airborne = !OnGround && State != Player.MovementState.Hang && State != Player.MovementState.Prone && !player.IsCaught;
+        if (!airborne) { ledgeInReach = false; return; }
+        bool wants = !grabLocked && !player.GrabKeyClaimed && (Time.time - grabBufferedAt <= LedgeGrabBuffer || input.GrabHeld);
+        if (wants && !player.IsHolding && TryGrabLedge()) { grabBufferedAt = -10f; return; }
+
+        // The prompt: the person's own screen only, a few times a second
+        if (!player.IsHuman) return;
+        if (Time.time >= nextLedgeProbe) { nextLedgeProbe = Time.time + 0.1f; ledgeInReach = FindLedgeAhead(out _, out _); }
+        if (ledgeInReach && !player.GrabKeyClaimed) HUDManager.Prompt(Keybinds.Get(InputAction.Grab), "Grab ledge");
     }
 
     private void FixedUpdate()
@@ -697,7 +723,7 @@ public class PlayerMovement : MonoBehaviourPun
         Vector3 over = new Vector3(low.point.x, feet.y + VaultMax + 0.4f, low.point.z) + into * 0.2f;
         if (!Physics.Raycast(over, Vector3.down, out var top, VaultMax + 0.4f, structureLayer, Solid)) return false;
         float h = top.point.y - feet.y;
-        if (h < 0.08f || top.normal.y < 0.7f) return false;
+        if (h < 0.15f || top.normal.y < 0.7f) return false;   // Seams and slab joins: the capsule rides over them
         if (h > VaultMax) return false;
 
         float scale = Mathf.Abs(transform.lossyScale.y);
@@ -710,9 +736,13 @@ public class PlayerMovement : MonoBehaviourPun
             if (!Physics.Raycast(stand + Vector3.up * 0.3f, Vector3.down, out var deeper, 0.6f, structureLayer, Solid) || Mathf.Abs(deeper.point.y - top.point.y) > 0.1f) return false;
             float height = State == Player.MovementState.Crouch ? standing * 0.7f : standing;
             if (Physics.CheckCapsule(stand + Vector3.up * (rr + 0.05f), stand + Vector3.up * (height - rr), rr, structureLayer, Solid)) return false;
-            rb.position = new Vector3(feet.x, top.point.y + 0.03f, feet.z) + into * 0.08f;
-            rb.linearVelocity = flatV.magnitude > 0.5f ? flatV : dir * player.Stats.walkSpeed * 0.5f;
-            nextStepAt = Time.time + 0.08f;
+            // A little hop just over it, keeping the run (a position snap read as a teleport)
+            float gStep = -Physics.gravity.y * Mathf.Max(0.1f, player.Modifiers.Get(Stat.Gravity));
+            Vector3 run = flatV.magnitude > 0.5f ? flatV : dir * player.Stats.walkSpeed * 0.5f;
+            rb.linearVelocity = run + Vector3.up * Mathf.Sqrt(2f * gStep * (h + 0.12f));
+            lastTouchTime = float.NegativeInfinity;
+            touching = false;
+            nextStepAt = Time.time + 0.25f;
             return true;
         }
 
@@ -1055,8 +1085,9 @@ public class PlayerMovement : MonoBehaviourPun
     private void Grab()
     {
         bool canGrabLedge = !OnGround && State != Player.MovementState.Prone;
-        if (!TryPickUpObject() && canGrabLedge)
-            TryGrabLedge();
+        if (TryPickUpObject()) return;
+        if (canGrabLedge && TryGrabLedge()) return;
+        grabBufferedAt = Time.time;   // Not yet: keeps reaching for a moment (ReachForLedge)
     }
 
     private bool TryPickUpObject()
@@ -1133,8 +1164,22 @@ public class PlayerMovement : MonoBehaviourPun
     private static readonly float[] LedgeProbeHeights = { 0.6f, 1.6f, 2.6f };
     private static readonly float[] LedgeProbeAngles  = { 0f, -30f, 30f };
 
-    private void TryGrabLedge()
+    private bool TryGrabLedge()
     {
+        if (!FindLedgeAhead(out Vector3 point, out Vector3 normal)) return false;
+        ledgePosition = point;
+        ledgeNormal   = normal;
+        player.SetState(Player.MovementState.Hang);
+        hangStartedAt     = Time.time;
+        rb.linearVelocity = Vector3.zero;
+        rb.position       = HangPosition;
+        return true;
+    }
+
+    // A ledge within reach in front (the probes the grab uses), without grabbing it
+    private bool FindLedgeAhead(out Vector3 point, out Vector3 normal)
+    {
+        point = normal = Vector3.zero;
         foreach (float angle in LedgeProbeAngles)
         {
             Vector3 dir = Quaternion.AngleAxis(angle, Vector3.up) * transform.forward;
@@ -1148,17 +1193,19 @@ public class PlayerMovement : MonoBehaviourPun
                 if (!Physics.SphereCast(origin, LedgeProbeRadius, dir, out RaycastHit wallHit, LedgeProbeReach, structureLayer, QueryTriggerInteraction.Ignore))
                     continue;
                 if (Mathf.Abs(wallHit.normal.y) > 0.5f) continue; // A floor or ceiling, not a wall
-                if (TryLedgeAt(wallHit)) return;
+                if (FindLedgeAt(wallHit, out point, out normal)) return true;
             }
         }
+        return false;
     }
 
     [Tooltip("After grabbing a ledge, how long (s) W is ignored before it pulls you up, so a held W doesn't climb at once.")]
     [SerializeField] private float ledgeClimbDelay = 0.3f;
     private float hangStartedAt;
 
-    private bool TryLedgeAt(RaycastHit wallHit)
+    private bool FindLedgeAt(RaycastHit wallHit, out Vector3 point, out Vector3 normal)
     {
+        point = normal = Vector3.zero;
         Vector3 into = -new Vector3(wallHit.normal.x, 0f, wallHit.normal.z).normalized;
         float   feet = transform.position.y;
         Vector3 top  = new(wallHit.point.x, feet + LedgeReach, wallHit.point.z);
@@ -1178,13 +1225,8 @@ public class PlayerMovement : MonoBehaviourPun
         if (ledgeHit.point.y > headY && Physics.Raycast(new Vector3(outside.x, headY, outside.z), Vector3.up,
                 ledgeHit.point.y - headY + 0.2f, structureLayer, Solid)) return false;
 
-        ledgePosition = ledgeHit.point;
-        ledgeNormal   = new Vector3(wallHit.normal.x, 0f, wallHit.normal.z).normalized;
-
-        player.SetState(Player.MovementState.Hang);
-        hangStartedAt     = Time.time;
-        rb.linearVelocity = Vector3.zero;
-        rb.position       = HangPosition;
+        point  = ledgeHit.point;
+        normal = new Vector3(wallHit.normal.x, 0f, wallHit.normal.z).normalized;
         return true;
     }
 
@@ -1302,6 +1344,8 @@ public class PlayerMovement : MonoBehaviourPun
 
     private void LetGoOfLedge()
     {
+        grabLocked = true;          // A held F doesn't grab it straight back
+        grabBufferedAt = -10f;
         player.SetState(Player.MovementState.Idle);
         rb.linearVelocity = -ledgeNormal * 2f;
     }

@@ -20,6 +20,8 @@ public class InputHandler : MonoBehaviourPun
     public bool    CrouchHeld    { get; private set; }
     public bool    PronePressed  { get; private set; }
     public bool    GrabPressed   { get; private set; }
+    /// <summary>Grab key held (a held F keeps reaching for a ledge in the air).</summary>
+    public bool    GrabHeld      { get; private set; }
 
     /// <summary>Optional rewrite of the movement keys (Scrambled Keys effect); null = normal.</summary>
     public System.Func<Vector2, Vector2> MoveRemap { get; set; }
@@ -68,7 +70,7 @@ public class InputHandler : MonoBehaviourPun
     private void ClearFrameInput()
     {
         MoveInput     = Vector2.zero;
-        JumpPressed   = JumpHeld = SprintHeld = CrouchPressed = CrouchHeld = PronePressed = GrabPressed = false;
+        JumpPressed   = JumpHeld = SprintHeld = CrouchPressed = CrouchHeld = PronePressed = GrabPressed = GrabHeld = false;
     }
 
     private void ReadMovement()
@@ -86,6 +88,7 @@ public class InputHandler : MonoBehaviourPun
         CrouchHeld    = Held(InputAction.Crouch);
         PronePressed  = Pressed(InputAction.Prone);
         GrabPressed   = Pressed(InputAction.Grab);
+        GrabHeld      = Held(InputAction.Grab);
     }
 
     // ─── Bots ─────────────────────────────────────────────────────────────────
@@ -105,6 +108,7 @@ public class InputHandler : MonoBehaviourPun
             CrouchHeld    = Bot.Crouch;
             PronePressed  = Bot.ProneDown;
             GrabPressed   = Bot.GrabDown;
+            GrabHeld      = Bot.Grab;
         }
 
         if (!player.CanUseAbilities)
