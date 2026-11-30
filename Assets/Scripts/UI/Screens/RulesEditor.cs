@@ -255,6 +255,7 @@ public class RulesEditor : MonoBehaviourPunCallbacks
         if (!PhotonNetwork.InRoom) return;
         foreach (Transform child in list) Destroy(child.gameObject);
         rows.Clear();
+        botStepper = null;
 
         builtFor = MatchRules.GameModeKey;
         var definition = GameModeRegistry.Find(builtFor);
@@ -274,6 +275,7 @@ public class RulesEditor : MonoBehaviourPunCallbacks
                 category = setting.category;
                 var header = UIKit.Text(list, category.ToUpperInvariant(), 22f, UIKit.Font.Display, UITheme.Current.primary);
                 UIKit.Size(header, height: 44f);
+                if (category == "Bots") MakeBotCountRow();
             }
             rows.Add(MakeRow(setting));
         }
@@ -316,6 +318,24 @@ public class RulesEditor : MonoBehaviourPunCallbacks
         return row;
     }
 
+    // How many bots are in the match: the host adds or removes them here (lobby settings, pause menu, a level opened
+    // straight from the editor), as well as with the lobby's + Add Bot
+    private UIStepper botStepper;
+
+    private void MakeBotCountRow()
+    {
+        var card = UIKit.Row(list, "Bots in the Match", "They fill seats: up to 12 with the people", 80f);
+        botStepper = UIKit.Stepper(card, BotRoster.Count, 1f, v => $"{v:0}", text => float.TryParse(text, out float f) ? f : (float?)null,
+            v =>
+            {
+                if (refreshing || !IsHost) { Refresh(); return; }
+                int want = Mathf.Clamp(Mathf.RoundToInt(v), 0, RoomFactory.MaxPlayers - (PhotonNetwork.CurrentRoom?.PlayerCount ?? 1));
+                for (int i = BotRoster.Count; i < want; i++) if (!BotRoster.Add()) break;
+                for (int i = BotRoster.Count; i > want; i--) BotRoster.RemoveNewest();
+                botStepper.SetWithoutNotify(want);
+            }, 280f);
+    }
+
     private void Commit(Row row, float value)
     {
         if (refreshing || !IsHost) { Refresh(); return; }
@@ -337,6 +357,11 @@ public class RulesEditor : MonoBehaviourPunCallbacks
         hostNote.gameObject.SetActive(!IsHost || modeLocked);
         if (modeLocked) hostNote.text = "The mode is set for this match.";
 
+        if (botStepper != null)
+        {
+            botStepper.SetWithoutNotify(BotRoster.Count);
+            botStepper.Interactable = IsHost;
+        }
         foreach (var row in rows)
         {
             var s = row.Setting;
