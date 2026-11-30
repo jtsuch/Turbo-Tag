@@ -459,7 +459,40 @@ public class FirstPersonArms : MonoBehaviour
         bool show = gone < 0.98f;
         if (root.gameObject.activeSelf != show) { root.gameObject.SetActive(show); leftState = null; }   // The Animator restarts on enable
         motion.localScale = Vector3.one * tune.scale;
+        GripLedge(dt);
         UpdateOutfit();
+    }
+
+    private float gripBlend;
+    private Vector3 gripShift;
+    private Quaternion gripTurn = Quaternion.identity;
+
+    // Hanging: the flippers stay on the lip (Justin, Nov 30: they used to float out in front, following the view).
+    // The arms turn square to the wall and slide so the hands' midpoint sits on the lip straight in front, whatever
+    // the view does; easing in on the grab and out on the pull-up or letting go.
+    private void GripLedge(float dt)
+    {
+        var mv = player.Movement;
+        bool hanging = mv != null && player.State == Player.MovementState.Hang && !mv.ClimbingLedge;
+        gripBlend = Mathf.MoveTowards(gripBlend, hanging ? 1f : 0f, dt * (hanging ? 8f : 5f));
+        if (gripBlend <= 0f) return;
+        if (hanging) gripTurn = Quaternion.LookRotation(mv.LedgeFacing, Vector3.up);
+        motion.rotation = Quaternion.Slerp(motion.rotation, gripTurn, gripBlend);
+        if (hanging && bones.TryGetValue("Hand_L", out var l) && bones.TryGetValue("Hand_R", out var r))
+        {
+            Vector3 mid = (l.position + r.position) * 0.5f;
+            gripShift = Vector3.ClampMagnitude(ArmsSpace(mv.LedgeGrip(transform.position) + Vector3.up * 0.06f) - mid, 0.5f);   // The clip does most of the reach (shoulders mustn't leave the view)
+        }
+        motion.position += gripShift * gripBlend;
+    }
+
+    // The arms' camera has its own field of view: a world point drawn by it lands elsewhere on screen than the same
+    // point seen by the player's camera. This is the point the arms' camera shows where the player's camera shows p.
+    private Vector3 ArmsSpace(Vector3 p)
+    {
+        if (mainCam == null || armsCam == null || Mathf.Approximately(mainCam.fieldOfView, armsCam.fieldOfView)) return p;
+        Vector3 vp = mainCam.WorldToViewportPoint(p);
+        return vp.z > 0.05f ? armsCam.ViewportToWorldPoint(vp) : p;
     }
 
     private float sprintBlend, recoil, hidden, kickRoll;

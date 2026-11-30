@@ -94,6 +94,17 @@ public class PlayerMovement : MonoBehaviourPun
     /// <summary>Owner, while hanging: the way the body faces (into the wall).</summary>
     public Vector3 LedgeFacing => -ledgeNormal;
 
+    /// <summary>
+    /// Owner, while hanging: the top of the lip straight in front of <paramref name="from"/> (where the flippers grip).
+    /// The grab's point sits about 0.25 m in from the face.
+    /// </summary>
+    public Vector3 LedgeGrip(Vector3 from)
+    {
+        Vector3 edge = ledgePosition + ledgeNormal * 0.25f;
+        Vector3 along = Vector3.Cross(Vector3.up, ledgeNormal).normalized;
+        return edge + along * Vector3.Dot(from - edge, along);
+    }
+
     /// <summary>Owner, while hanging: pulling up onto the ledge (the climb-up animation).</summary>
     public bool ClimbingLedge => climbingLedge;
 
