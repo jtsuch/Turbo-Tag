@@ -52,7 +52,7 @@ public class BoomBomb : ThrowAbility
         Sfx.At(SfxKind.Toss, origin.position, 0.8f);
         if (Owner.Animation != null) Owner.Animation.PlayThrow();
         // First person: the left flipper throws it, and the gun waits for the throw to finish
-        if (IsLocal && FirstPersonArms.Current != null)
+        if (OnMyScreen && FirstPersonArms.Current != null)
         {
             float gesture = FirstPersonArms.Current.Play(this);
             if (Owner.Gun != null) Owner.Gun.HoldFire(Mathf.Max(gesture, 0.3f));

@@ -76,7 +76,7 @@ public class RiotShield : BasicAbility
         if (shield.activeSelf != up) shield.SetActive(up);
         if (!up) return;
         // Your own view: on the left flipper's handle, at the arms' scale (other screens see it in front of the body)
-        if (IsLocal && FirstPersonArms.TryHold(shield.transform, true, Quaternion.identity, new Vector3(0.12f, 0.05f, 0.08f), 0.42f)) return;
+        if (OnMyScreen && FirstPersonArms.TryHold(shield.transform, true, Quaternion.identity, new Vector3(0.12f, 0.05f, 0.08f), 0.42f)) return;
         // Held flat in front, upright whatever the body does
         Vector3 forward = Vector3.ProjectOnPlane(Owner.transform.forward, Vector3.up).normalized;
         shield.transform.SetPositionAndRotation(FacePoint(Owner), Quaternion.LookRotation(forward));
@@ -105,7 +105,7 @@ public class RiotShield : BasicAbility
         MakePart(root.transform, new Vector3(0f, -0.97f, 0f), new Vector3(1.36f, 0.08f, 0.1f), new Color(0.12f, 0.14f, 0.2f), false);
         MakePart(root.transform, new Vector3(0.66f, 0f, 0f), new Vector3(0.08f, 1.94f, 0.1f), new Color(0.12f, 0.14f, 0.2f), false);
         MakePart(root.transform, new Vector3(-0.66f, 0f, 0f), new Vector3(0.08f, 1.94f, 0.1f), new Color(0.12f, 0.14f, 0.2f), false);
-        if (IsLocal) foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (OnMyScreen) foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         return root;
     }
 

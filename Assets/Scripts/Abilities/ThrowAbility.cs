@@ -49,7 +49,7 @@ public abstract class ThrowAbility : Ability
     private GameObject heldVisual;
 
     /// <summary>Others' copies raise the left arm while the throwable is out in that hand.</summary>
-    public override bool RaisesArm => enabled && heldVisual != null && !IsLocal;
+    public override bool RaisesArm => enabled && heldVisual != null && !OnMyScreen;   // Bots: the third-person hold
     private Vector3[]  trajectoryBuffer;
 
     public override AbilitySlot Slot             => AbilitySlot.Throw;
@@ -223,7 +223,7 @@ public abstract class ThrowAbility : Ability
 
         var projectile = prefab.GetComponent<NetworkedProjectile>();
         Quaternion held = projectile != null ? projectile.LaunchRotation : Quaternion.identity;   // A frisbee lies flat
-        if (IsLocal)
+        if (OnMyScreen)   // The person's own view only (a bot the host runs is seen like anyone else)
         {
             heldVisual = VisualProxy.Create(prefab, throwOrigin);
             heldVisual.transform.SetLocalPositionAndRotation(HeldOffset, held);

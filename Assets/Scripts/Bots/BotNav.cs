@@ -84,6 +84,41 @@ public static class BotNav
         return corners.Count > 0;
     }
 
+    /// <summary>
+    /// When the plain path stops short (the goal is up on a roof with no way the mesh knows): a route through a move
+    /// that lands near the goal (a climb up the wall, a ledge grab, a jump across). Corners include the move's ends.
+    /// </summary>
+    public static bool PathViaMove(Vector3 from, Vector3 to, List<Vector3> corners)
+    {
+        if (!Ready || !Snap(from, 4f, out var a) || !Snap(to, 7f, out var b)) return false;
+        var candidates = new List<(float score, BotNavData.Link link)>();
+        for (int i = 0; i < links.Count; i++)
+        {
+            if (disabledUntil.ContainsKey(i)) continue;
+            var l = links[i].link;
+            if (l.kind == BotNavData.LinkKind.Drop) continue;
+            float flat = new Vector2(l.end.x - b.x, l.end.z - b.z).magnitude;
+            if (flat > 16f || Mathf.Abs(l.end.y - b.y) > 3f) continue;
+            candidates.Add((flat + Vector3.Distance(l.start, a) * 0.25f + l.cost, l));
+        }
+        candidates.Sort((x, y) => x.score.CompareTo(y.score));
+        var first = new NavMeshPath();
+        var second = new NavMeshPath();
+        for (int i = 0; i < candidates.Count && i < 8; i++)
+        {
+            var l = candidates[i].link;
+            if (!NavMesh.CalculatePath(a, l.start, NavMesh.AllAreas, first) || first.status != NavMeshPathStatus.PathComplete) continue;
+            if (!NavMesh.CalculatePath(l.end, b, NavMesh.AllAreas, second) || second.status == NavMeshPathStatus.PathInvalid) continue;
+            var tail = second.corners;
+            if (tail.Length == 0 || (tail[tail.Length - 1] - b).sqrMagnitude > 9f) continue;
+            corners.Clear();
+            corners.AddRange(first.corners);
+            corners.AddRange(tail);   // Starts at the move's end: the leg start → end is the move
+            return true;
+        }
+        return false;
+    }
+
     /// <summary>The move whose start and end are this leg of a path (a link), if it is one.</summary>
     public static bool LinkFor(Vector3 a, Vector3 b, out BotNavData.Link link, out int index)
     {

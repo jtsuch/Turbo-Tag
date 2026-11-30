@@ -151,8 +151,13 @@ public class FirstPersonArms : MonoBehaviour
     }
 
     /// <summary>The local player's arms holding <paramref name="item"/> if they exist (see <see cref="Hold"/>).</summary>
-    public static bool TryHold(Transform item, bool left, Quaternion viewRotation, Vector3 viewOffset, float scale = 1f, float fit = 0f) =>
-        local != null && local.root != null && local.Hold(item, left, viewRotation, viewOffset, scale, fit);
+    public static bool TryHold(Transform item, bool left, Quaternion viewRotation, Vector3 viewOffset, float scale = 1f, float fit = 0f)
+    {
+        if (local == null || local.root == null || item == null) return false;
+        var owner = item.GetComponentInParent<Player>();
+        if (owner != null && owner != local.player) return false;   // Never another penguin's (a host bot's) item
+        return local.Hold(item, left, viewRotation, viewOffset, scale, fit);
+    }
 
     /// <summary>World position of the local player's left flipper (null without the arms): abilities leave from it.</summary>
     public static Vector3? LeftHand =>

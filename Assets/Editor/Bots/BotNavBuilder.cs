@@ -29,7 +29,7 @@ public static class BotNavBuilder
     // Movement numbers (CLAUDE.md "Movement reference"), with the 80% rule for required moves
     private const float JumpUp = 2.6f;          // Plain jump onto a step (3.2 max)
     private const float LedgeGrab = 5.4f;       // Ledge grab top above the feet (6.8 max)
-    private const float ClimbTop = 7.6f;        // A sprint jump + climb + ledge grab (~9.5 max)
+    private const float ClimbTop = 10.5f;       // A sprint into the wall: jump 3.2 + climb ~9.5, a ledge grab finishes it
     private const float WalkGap = 4.2f;         // Walking jump across (6.4 max)
     private const float SprintGap = 6.8f;       // Sprint jump across (9.6 max; a miss over the void is a death)
     private const float MaxDrop = 24f;
@@ -244,21 +244,32 @@ public static class BotNavBuilder
     // Off the edge and down: a drop; and back up the same face if it's a climbable wall low enough
     private static void TryDrop(Vector3 edge, Vector3 outward, List<BotNavData.Link> links)
     {
-        Vector3 probe = edge + outward * 0.9f + Vector3.up * 0.5f;
-        // A parapet or rail along the edge: nobody walks off here (a hop clears a 0.5 m curb, not a wall)
-        if (Physics.SphereCast(edge + Vector3.up * 1.1f - outward * 0.2f, 0.35f, outward, out _, 1.3f, 1 << StructureLayer, QueryTriggerInteraction.Ignore)) return;
-        if (!Physics.Raycast(probe, Vector3.down, out var floor, MaxDrop + 0.5f, 1 << StructureLayer, QueryTriggerInteraction.Ignore)) return;
+        int mask = 1 << StructureLayer;
+        // A rail or low rim along the edge: nobody walks off here (a hop clears a 0.5 m curb), but a climb from below
+        // carries you over a rim up to ~1.5 m; anything taller is a wall, not an edge
+        bool rim = Physics.SphereCast(edge + Vector3.up * 1.1f - outward * 0.2f, 0.35f, outward, out _, 1.3f, mask, QueryTriggerInteraction.Ignore);
+        bool tall = Physics.SphereCast(edge + Vector3.up * 1.9f - outward * 0.2f, 0.35f, outward, out _, 1.3f, mask, QueryTriggerInteraction.Ignore);
+        if (tall) return;
+        // Past the edge (the mesh stops short of it, and a wall's top can sit just beyond): the first real drop
+        RaycastHit floor = default;
+        bool found = false;
+        foreach (float d in new[] { 0.9f, 1.5f, 2.1f })
+        {
+            Vector3 p = edge + outward * d + Vector3.up * (rim ? 1.8f : 0.5f);
+            if (!Physics.Raycast(p, Vector3.down, out var h, MaxDrop + 2f, mask, QueryTriggerInteraction.Ignore)) return;
+            if (edge.y - h.point.y >= 1.1f) { floor = h; found = true; break; }
+        }
+        if (!found) return;
         float drop = edge.y - floor.point.y;
-        if (drop < 1.1f) return;
         if (!OnMesh(floor.point, 0.8f, out var landing) || Mathf.Abs(landing.y - floor.point.y) > 0.6f) return;
-        links.Add(new BotNavData.Link { start = edge, end = landing, kind = BotNavData.LinkKind.Drop, cost = 0.5f + drop * 0.05f });
+        if (!rim) links.Add(new BotNavData.Link { start = edge, end = landing, kind = BotNavData.LinkKind.Drop, cost = 0.5f + drop * 0.05f });
 
         // Back up: only to an edge with room to stand on top
         if (drop > ClimbTop) return;
         if (Physics.Raycast(edge + Vector3.up * 0.2f, Vector3.up, 1.6f, 1 << StructureLayer, QueryTriggerInteraction.Ignore)) return;
         // The face under the edge: a wall (climb), or nothing (an overhang or a hatch: a ledge grab from below)
         Vector3 low = landing + Vector3.up * 1.2f;
-        bool wall = Physics.Raycast(low, -outward, out var face, 2.5f, 1 << StructureLayer, QueryTriggerInteraction.Ignore) && Mathf.Abs(face.normal.y) < 0.3f;
+        bool wall = Physics.Raycast(low, -outward, out var face, 3.5f, 1 << StructureLayer, QueryTriggerInteraction.Ignore) && Mathf.Abs(face.normal.y) < 0.3f;
         if (drop <= JumpUp + 0.4f)
         {
             Vector3 foot = wall ? face.point + outward * 0.8f : landing;

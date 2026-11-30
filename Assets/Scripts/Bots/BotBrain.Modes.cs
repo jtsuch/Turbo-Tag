@@ -38,6 +38,8 @@ public partial class BotBrain
         target = null; targetSeen = false; targetDistance = 999f;
         threat = null; threatDistance = 999f;
 
+        // The map fly-over (and everything before the match starts): stand still with everyone else
+        if (manager.Phase == MatchPhase.Waiting && mode.PlaysMapIntro) { Stop(); CancelPlan(); return; }
         if (!self.CanMove)   // Frozen (a countdown, the hunt not started): look about, nothing else
         {
             Stop();
@@ -262,7 +264,7 @@ public partial class BotBrain
             target = best;
             targetDistance = Vector3.Distance(best.transform.position, transform.position);
             targetSeen = s.seen && bestAge < 0.3f;
-            if (targetSeen && targetDistance < 4f)
+            if (targetSeen && targetDistance < 4f && Mathf.Abs(best.transform.position.y - transform.position.y) < 1.5f)
             {
                 // Right on them: straight in for the touch
                 Stop();

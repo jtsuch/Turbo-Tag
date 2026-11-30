@@ -1036,6 +1036,13 @@ public class PlayerMovement : MonoBehaviourPun
         // Needs headroom above the ledge and enough width either side
         if (Physics.Raycast(ledgeHit.point + Vector3.up * 0.1f, Vector3.up, 1.5f, structureLayer, Solid)) return false;
         if (!HasLedgeWidth(ledgeHit.point, wallHit.normal)) return false;
+        // The ledge must be on this side of anything overhead: from the head straight up beside the wall to the ledge's
+        // height (Nov 29: a slab's top above a ceiling read as a ledge, and the climb went through the ceiling)
+        Vector3 outside = new(wallHit.point.x, 0f, wallHit.point.z);
+        outside += new Vector3(wallHit.normal.x, 0f, wallHit.normal.z).normalized * 0.45f;
+        float headY = feet + player.Height * 0.9f;
+        if (ledgeHit.point.y > headY && Physics.Raycast(new Vector3(outside.x, headY, outside.z), Vector3.up,
+                ledgeHit.point.y - headY + 0.2f, structureLayer, Solid)) return false;
 
         ledgePosition = ledgeHit.point;
         ledgeNormal   = new Vector3(wallHit.normal.x, 0f, wallHit.normal.z).normalized;
@@ -1063,9 +1070,9 @@ public class PlayerMovement : MonoBehaviourPun
         if (climbingLedge) return;
 
         float vertical = input.MoveInput.y;
-        if (vertical > 0.5f && Time.time - hangStartedAt >= ledgeClimbDelay)
+        if (vertical > 0.5f && Time.time - hangStartedAt >= ledgeClimbDelay && CanPullUp(out bool crouchAtTop))
         {
-            ledgeClimb = StartCoroutine(ClimbOntoLedge());
+            ledgeClimb = StartCoroutine(ClimbOntoLedge(crouchAtTop));
             return;
         }
         if (vertical < -0.5f || input.JumpPressed)
@@ -1091,12 +1098,48 @@ public class PlayerMovement : MonoBehaviourPun
         }
     }
 
-    private IEnumerator ClimbOntoLedge()
+    // Pulling up needs somewhere to stand (Justin, Nov 29: the pull-up moved through walls and ceilings): floor at least a
+    // body's width deep on top, room for a crouched body there (standing if it fits; else it ends crouched), and nothing
+    // in the way straight up the face from the hang. Otherwise you can hang but not climb up.
+    private float BodyRadius => body != null ? body.radius * Mathf.Abs(transform.lossyScale.x) : 0.7f;
+    private float StandTargetInset => BodyRadius + 0.05f;
+
+    private bool CanPullUp(out bool crouchAtTop)
+    {
+        crouchAtTop = false;
+        float r = BodyRadius;
+        float scale = body != null ? Mathf.Abs(transform.lossyScale.y) : 1f;
+        float standing = body != null ? body.height * scale : 2.9f;
+        float crouched = standing * 0.7f;
+        Vector3 into = -ledgeNormal;
+        Vector3 stand = ledgePosition + into * StandTargetInset;
+
+        // Floor: under where the body will stand, and a body's width further in
+        foreach (float d in new[] { StandTargetInset, StandTargetInset + r })
+        {
+            Vector3 probe = ledgePosition + into * d + Vector3.up * 0.6f;
+            if (!Physics.Raycast(probe, Vector3.down, out var floor, 1.2f, structureLayer, Solid)) return false;
+            if (Mathf.Abs(floor.point.y - ledgePosition.y) > 0.45f || floor.normal.y < 0.7f) return false;
+        }
+
+        // Room on top: crouched at least (a little above the floor, a little narrower than the body)
+        float rr = r * 0.9f;
+        Vector3 bottom = stand + Vector3.up * (rr + 0.1f);
+        if (Physics.CheckCapsule(bottom, stand + Vector3.up * Mathf.Max(rr + 0.15f, crouched - rr), rr, structureLayer, Solid)) return false;
+        crouchAtTop = Physics.CheckCapsule(bottom, stand + Vector3.up * (standing - rr), rr, structureLayer, Solid);
+
+        // The way up: the column just outside the face, from the hands to above the ledge, is clear
+        Vector3 face = ledgePosition + ledgeNormal * (r * 0.6f);
+        if (Physics.CheckCapsule(face + Vector3.up * 0.3f, face + Vector3.up * Mathf.Max(0.35f, crouched * 0.6f), r * 0.5f, structureLayer, Solid)) return false;
+        return true;
+    }
+
+    private IEnumerator ClimbOntoLedge(bool crouchAtTop = false)
     {
         climbingLedge = true;
         LedgeShimmy = 0f;
         Vector3 start  = transform.position;
-        Vector3 target = ledgePosition + Vector3.up * 0.5f - ledgeNormal * 0.3f;
+        Vector3 target = ledgePosition + Vector3.up * 0.5f - ledgeNormal * Mathf.Max(0.3f, StandTargetInset);
 
         // Moved in physics steps through the Rigidbody, so interpolation keeps it smooth; as long as the
         // climb-up animation takes at its state speed (LedgeAnimationSetup: 1.33 s clip × 1.8)
@@ -1120,6 +1163,7 @@ public class PlayerMovement : MonoBehaviourPun
         climbingLedge = false;
         ledgeClimb    = null;
         player.SetState(Player.MovementState.Idle);
+        if (crouchAtTop) ToggleCrouch();   // Only room to crouch up there
     }
 
     private void LetGoOfLedge()

@@ -91,7 +91,20 @@ public partial class BotBrain
         repathAt = Time.time + (goalSprint ? 0.7f : 1.4f);
         pathGoal = goal;
         legLink.Clear();
-        if (!BotNav.Path(transform.position, goal, path, out _)) { path.Clear(); return; }
+        if (!BotNav.Path(transform.position, goal, path, out bool partial)) { path.Clear(); return; }
+        // Stopped short (the goal is up on a roof, the room below is the nearest the mesh gets): go via a move that
+        // lands near it (a climb, a ledge grab, a jump); none: that goal is out of reach for now
+        if (partial && path.Count > 0)
+        {
+            Vector3 end = path[path.Count - 1];
+            bool short_ = goal.y - end.y > 2f || FlatDistance(end, goal) > 4f;
+            if (short_ && !BotNav.PathViaMove(transform.position, goal, path))
+            {
+                if (self.IsGrounded) MarkBad(goal);
+                path.Clear();
+                return;
+            }
+        }
         next = 1;
         for (int i = 0; i + 1 < path.Count; i++)
             legLink.Add(BotNav.LinkFor(path[i], path[i + 1], out _, out int index) ? index : -1);
