@@ -266,7 +266,7 @@ public static class BotNavBuilder
 
         // Back up: only to an edge with room to stand on top, and enough of it (the pull-up needs a body's width)
         if (drop > ClimbTop) return;
-        if (!OnMesh(edge - outward * 1.6f, 0.35f, out var deep) || Mathf.Abs(deep.y - edge.y) > 0.4f) return;
+        if (!OnMesh(edge - outward * 0.9f, 0.35f, out var deep) || Mathf.Abs(deep.y - edge.y) > 0.4f) return;   // The mesh stops ~0.5 m short of the face: ~1.4 m of top
         if (Physics.Raycast(edge + Vector3.up * 0.2f, Vector3.up, 1.6f, 1 << StructureLayer, QueryTriggerInteraction.Ignore)) return;
         // The face under the edge: a wall (climb), or nothing (an overhang or a hatch: a ledge grab from below)
         Vector3 low = landing + Vector3.up * 1.2f;

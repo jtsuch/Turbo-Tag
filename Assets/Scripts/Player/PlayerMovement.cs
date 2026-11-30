@@ -1278,35 +1278,74 @@ public class PlayerMovement : MonoBehaviourPun
     // body's width deep on top, room for a crouched body there (standing if it fits; else it ends crouched), and nothing
     // in the way straight up the face from the hang. Otherwise you can hang but not climb up.
     private float BodyRadius => body != null ? body.radius * Mathf.Abs(transform.lossyScale.x) : 0.7f;
-    private float StandTargetInset => BodyRadius + 0.05f;
 
+    private Vector3 pullUpStand;   // Where the pull-up ends (set by CanPullUp)
+
+    // Measured from the real edge (Nov 30: the ledge point sits 0.25 m in from the face, and the old checks measured from
+    // it, so the "clear way up" capsule clipped the top corner of the very block being climbed: containers refused)
     private bool CanPullUp(out bool crouchAtTop)
     {
-        crouchAtTop = false;
-        float r = BodyRadius;
         float scale = body != null ? Mathf.Abs(transform.lossyScale.y) : 1f;
         float standing = body != null ? body.height * scale : 2.9f;
+        return PullUpRoom(ledgePosition, ledgeNormal, BodyRadius, standing, structureLayer, out pullUpStand, out crouchAtTop, out _);
+    }
+
+    /// <summary>
+    /// Whether a body hanging from the ledge at <paramref name="ledgePosition"/> (the grab's point, 0.25 m in from the face)
+    /// can pull up onto it: floor about a body's width deep, room for a crouched body, a clear way up just outside the
+    /// face. Measured from the real edge (Nov 30). Static so the editor can check maps with it.
+    /// </summary>
+    private const float MaxDropBehindLip = 1.6f;   // A rim or parapet: over it and down onto the floor behind
+
+    public static bool PullUpRoom(Vector3 ledgePosition, Vector3 ledgeNormal, float r, float standing, int mask,
+                                  out Vector3 stand, out bool crouchAtTop, out string why)
+    {
+        stand = ledgePosition;
+        crouchAtTop = false;
+        why = null;
+        const QueryTriggerInteraction solid = QueryTriggerInteraction.Ignore;
         float crouched = standing * 0.7f;
         Vector3 into = -ledgeNormal;
-        Vector3 stand = ledgePosition + into * StandTargetInset;
+        float top = ledgePosition.y;
 
-        // Floor: under where the body will stand, and a body's width further in
-        foreach (float d in new[] { StandTargetInset, StandTargetInset + r })
+        // The face: a ray in toward the wall just below the top (fallback: the grab's own 0.25 m offset)
+        Vector3 edge = ledgePosition - into * 0.25f;
+        Vector3 outside = new Vector3(ledgePosition.x, top - 0.3f, ledgePosition.z) + ledgeNormal * 1.2f;
+        if (Physics.Raycast(outside, into, out var face, 2f, mask, solid) && Mathf.Abs(face.normal.y) < 0.5f)
+            edge = new Vector3(face.point.x, top, face.point.z);
+        edge.y = top;
+
+        // Floor on top: where the body will stand (a body's radius in) and a body's width in. Level with the ledge, or
+        // lower behind a rim or parapet (over it and down onto the roof behind, up to MaxDropBehindLip)
+        float floorY = top;
+        bool first = true;
+        foreach (float d in new[] { r + 0.05f, 2f * r - 0.1f })
         {
-            Vector3 probe = ledgePosition + into * d + Vector3.up * 0.6f;
-            if (!Physics.Raycast(probe, Vector3.down, out var floor, 1.2f, structureLayer, Solid)) return false;
-            if (Mathf.Abs(floor.point.y - ledgePosition.y) > 0.45f || floor.normal.y < 0.7f) return false;
+            Vector3 probe = edge + into * d + Vector3.up * 0.6f;
+            if (!Physics.Raycast(probe, Vector3.down, out var floor, 0.6f + MaxDropBehindLip + 0.2f, mask, solid)) { why = $"no floor {d:0.0} m in"; return false; }
+            if (floor.normal.y < 0.7f) { why = $"floor {d:0.0} m in not level"; return false; }
+            float y = floor.point.y;
+            if (first)
+            {
+                if (y > top + 0.45f || y < top - MaxDropBehindLip) { why = $"floor {d:0.0} m in not level"; return false; }
+                floorY = y;
+                first = false;
+            }
+            else if (Mathf.Abs(y - floorY) > 0.45f) { why = $"floor {d:0.0} m in not level"; return false; }
         }
 
-        // Room on top: crouched at least (a little above the floor, a little narrower than the body)
-        float rr = r * 0.9f;
-        Vector3 bottom = stand + Vector3.up * (rr + 0.1f);
-        if (Physics.CheckCapsule(bottom, stand + Vector3.up * Mathf.Max(rr + 0.15f, crouched - rr), rr, structureLayer, Solid)) return false;
-        crouchAtTop = Physics.CheckCapsule(bottom, stand + Vector3.up * (standing - rr), rr, structureLayer, Solid);
+        // Room up there for a crouched body at least (it ends crouched if a standing one doesn't fit)
+        stand = edge + into * (r + 0.05f);
+        stand.y = floorY;
+        float rr = r * 0.85f;
+        Vector3 bottom = stand + Vector3.up * (rr + 0.08f);
+        if (Physics.CheckCapsule(bottom, stand + Vector3.up * Mathf.Max(rr + 0.12f, crouched - rr), rr, mask, solid)) { why = "no room on top"; return false; }
+        crouchAtTop = Physics.CheckCapsule(bottom, stand + Vector3.up * (standing - rr), rr, mask, solid);
 
-        // The way up: the column just outside the face, from the hands to above the ledge, is clear
-        Vector3 face = ledgePosition + ledgeNormal * (r * 0.6f);
-        if (Physics.CheckCapsule(face + Vector3.up * 0.3f, face + Vector3.up * Mathf.Max(0.35f, crouched * 0.6f), r * 0.5f, structureLayer, Solid)) return false;
+        // The way up: just outside the face and wholly above the top (an overhang right over the lip blocks it)
+        float cr = r * 0.45f;
+        Vector3 column = edge + ledgeNormal * (cr + 0.08f);
+        if (Physics.CheckCapsule(column + Vector3.up * (cr + 0.08f), column + Vector3.up * Mathf.Max(cr + 0.1f, crouched * 0.55f), cr, mask, solid)) { why = "blocked over the lip"; return false; }
         return true;
     }
 
@@ -1315,7 +1354,7 @@ public class PlayerMovement : MonoBehaviourPun
         climbingLedge = true;
         LedgeShimmy = 0f;
         Vector3 start  = transform.position;
-        Vector3 target = ledgePosition + Vector3.up * 0.5f - ledgeNormal * Mathf.Max(0.3f, StandTargetInset);
+        Vector3 target = pullUpStand + Vector3.up * 0.5f;   // Where CanPullUp found room
 
         // Moved in physics steps through the Rigidbody, so interpolation keeps it smooth; as long as the
         // climb-up animation takes at its state speed (LedgeAnimationSetup: 1.33 s clip × 1.8)
