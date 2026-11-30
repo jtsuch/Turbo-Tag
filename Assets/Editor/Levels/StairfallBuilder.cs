@@ -124,7 +124,7 @@ public static class StairfallBuilder
         // The Pump Hall (roof 10): stairs inside down to the Sewers; wall-run panels down its alley face
         Building(g, "Pump Hall", -32, -16, -32, -16, G, 2, south: "WP", north: "RR", west: "WM", east: "DN");
         // Rising south from the Sewers (z −16, −5) up into the hall (z −26, 0), all under the opening (z −26..−16)
-        K(g, "Stairs-8x10m", new Vector3(PumpStairs.x, D - 1f, -21f), 180f);
+        K(g, "Stairs-8x10m", new Vector3(PumpStairs.x, D, -21f), 0f);
 
         Cubby("Pump Hall stairs", new Vector3(PumpStairs.x, D, PumpStairs.y), "down into the Sewers");
         Lamp(g, new Vector3(-24, 6f, -24), 14f);
@@ -221,7 +221,7 @@ public static class StairfallBuilder
         Building(g, "Works Shop", -64, -56, -8, 8, L5, 1, south: "D", north: "W", west: "RR", east: "DW");
         // Up the halls: a mezzanine in the north hall, a container under its roof hatch
         Mezzanine(g, -88, -72, 8, 16, L10, 'S');
-        K(g, "Stairs-8x10m", new Vector3(-84, L5 - 1f, 3), 0f);     // Rising north onto it (top z 8)
+        K(g, "Stairs-8x10m", new Vector3(-84, L5, 3), 180f);     // Rising north onto it (top z 8)
         // Cover in the yards
         Barrier(g, -52, L5, -28, 90f);
         K(g, "Platform-Crawl-8x8m", new Vector3(-52, L5, 16), 0f);
@@ -243,7 +243,7 @@ public static class StairfallBuilder
         Building(g, "Terrace Shop", 48, 64, 0, 16, L5, 1, south: "DW", north: "WD", west: "WW", east: "RR");
         // A mezzanine along the south hall's south wall, stairs up to it
         Mezzanine(g, 72, 88, -32, -24, L10, 'N');
-        K(g, "Stairs-8x10m", new Vector3(84, L5 - 1f, -19), 180f);
+        K(g, "Stairs-8x10m", new Vector3(84, L5, -19), 0f);
         K(g, "Scaffold-4x4x5m", new Vector3(52, L5, -13), 0f);       // Up onto the store's roof (10)
         K(g, "Platform-Crawl-8x8m", new Vector3(60, L5, -8), 0f);
         Tunnel("Terrace crawl", new Vector3(59.9f, L5, -13), new Vector3(59.9f, L5, -9.2f), "crawl");
@@ -260,7 +260,7 @@ public static class StairfallBuilder
         // The North Hall (roof 20): stairs inside down to the Vaults
         Building(g, "North Hall", -64, -40, 56, 80, L10, 2, south: "DRW", north: "PWP", west: "WPW", east: "DRW");
         // Rising north from the Vaults (z 56, 5) up into the hall (z 66, 10), all under the opening (z 56..66)
-        K(g, "Stairs-8x10m", new Vector3(HallStairs.x, L5 - 1f, 61f), 0f);
+        K(g, "Stairs-8x10m", new Vector3(HallStairs.x, L5, 61f), 180f);
 
         Cubby("North Hall stairs", new Vector3(HallStairs.x, L5, HallStairs.y), "down into the Vaults");
         Building(g, "East Hall", 40, 64, 56, 80, L10, 2, south: "WRD", north: "PWP", west: "DRW", east: "WPW");
@@ -364,7 +364,7 @@ public static class StairfallBuilder
         Vector3 mid = (lowRim + highRim) / 2f;
         Vector3 d = highRim - lowRim;
         float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-        var ramp = K(g, "Ramp-16x8m", new Vector3(mid.x, lowTop - 1f, mid.z), yaw, new Vector3(1f, 1f, new Vector2(d.x, d.z).magnitude / 16f));
+        var ramp = K(g, "Ramp-16x8m", new Vector3(mid.x, lowTop, mid.z), yaw + 180f, new Vector3(1f, 1f, new Vector2(d.x, d.z).magnitude / 16f));
         PropsUnder(g, ramp, 1f, new Vector2(0, 0));
     }
 

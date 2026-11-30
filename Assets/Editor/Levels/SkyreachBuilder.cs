@@ -197,8 +197,8 @@ public static class SkyreachBuilder
             }
         }
         // The ramps up the trenches (−5 → 0) onto the town
-        K(g, "Ramp-8x10m", new Vector3(0, U - 1f, -21), 0f);        // Rising north onto the town at z −16
-        K(g, "Ramp-8x10m", new Vector3(0, U - 1f, -51), 180f);      // Rising south onto the town at z −56
+        K(g, "Ramp-8x10m", new Vector3(0, U, -21), 180f);        // Rising north onto the town at z −16
+        K(g, "Ramp-8x10m", new Vector3(0, U, -51), 0f);      // Rising south onto the town at z −56
         foreach (var p in new[] { new Vector3(-28, U + 3f, -40), new Vector3(28, U + 3f, -40), new Vector3(0, U + 3f, -48),
                                   new Vector3(0, U + 3f, -4), new Vector3(-28, U + 3f, 12), new Vector3(28, U + 3f, -20),
                                   new Vector3(0, U + 3f, 20), new Vector3(4, U + 3f, -66) })
@@ -322,9 +322,9 @@ public static class SkyreachBuilder
         Wall(g, LowerWall(), -28, G, -8, S);
         Post(g, -24, L5, -8, E, S, 4f);
         Tunnel("West annex 1 to 2", new Vector3(-36, G, -11), new Vector3(-36, G, -5), "run");
-        K(g, "Ramp-8x10m", new Vector3(-28, G - 1f, -29), 0f);          // A: ground → annex 1, rising north
-        K(g, "Ramp-8x10m", new Vector3(-28, L5 - 1f, -13), 0f);         // B: annex 1 → annex 2, rising north
-        K(g, "Ramp-8x10m", new Vector3(-35, L10 - 1f, 4), -90f);        // C: annex 2 → mesa roof, rising west
+        K(g, "Ramp-8x10m", new Vector3(-28, G, -29), 180f);          // A: ground → annex 1, rising north
+        K(g, "Ramp-8x10m", new Vector3(-28, L5, -13), 180f);         // B: annex 1 → annex 2, rising north
+        K(g, "Ramp-8x10m", new Vector3(-35, L10, 4), 90f);        // C: annex 2 → mesa roof, rising west
         Lamp(g, new Vector3(-32, 3f, -16), 10f);
         Lamp(g, new Vector3(-32, 6f, 0), 12f);
 
@@ -419,7 +419,7 @@ public static class SkyreachBuilder
         // mesa's east face. In through an annex (x 40..56, z 24..40, roof 5) on its south side; out east to the cliff path
         Building(g, "Terrace", 40, 72, 40, 72, G, 2, south: null, north: "WPWM", west: null, east: "DWPW", posts: "NE");
         Mezzanine(g, 48, 72, 64, 72, L5, 'S');   // (the North mesa's wall stands in its first metre at x 40)
-        K(g, "Stairs-8x10m", new Vector3(68, G - 1f, 59), 0f);
+        K(g, "Stairs-8x10m", new Vector3(68, G, 59), 180f);
         // Its south face: the annex's room below (x 40..56) and the yard (x 56..72)
         Wall(g, "Archway-8m", 44, G, 40, S); Wall(g, LowerWall(), 52, G, 40, S);
         Wall(g, "WallWindow-8m", 52, L5, 40, S);                      // x 44: ramp B arrives (none)
@@ -429,9 +429,9 @@ public static class SkyreachBuilder
         Tunnel("Annex to terrace", new Vector3(44, G, 37), new Vector3(44, G, 43), "run");
         Building(g, "Terrace Annex", 40, 56, 24, 40, G, 1, south: "DW", north: null, west: "W-", east: "XX", posts: "SW SE");
         Cut(g, "WallWindow-8m", 40, G, 35.5f, W, 7f);                         // Meeting the North mesa's wall: 7 m
-        K(g, "Ramp-8x10m", new Vector3(61, G - 1f, 32), -90f);          // A: the yard → annex roof (5), rising west
-        K(g, "Ramp-8x10m", new Vector3(44, L5 - 1f, 35), 0f);           // B: annex roof → terrace roof (10), rising north
-        K(g, "Ramp-8x10m", new Vector3(45, L10 - 1f, 60), -90f);        // C: terrace roof → North mesa roof (15), rising west
+        K(g, "Ramp-8x10m", new Vector3(61, G, 32), 90f);          // A: the yard → annex roof (5), rising west
+        K(g, "Ramp-8x10m", new Vector3(44, L5, 35), 180f);           // B: annex roof → terrace roof (10), rising north
+        K(g, "Ramp-8x10m", new Vector3(45, L10, 60), 90f);        // C: terrace roof → North mesa roof (15), rising west
         K(g, "Shed-4x4m", new Vector3(64, L10, 52), 0f, Vector3.one * ShedScale);
         Tunnel("Terrace hut door", new Vector3(64, L10, 46), new Vector3(64, L10, 51), "run");
         Lamp(g, new Vector3(56, 7f, 56), 18f);
@@ -481,9 +481,9 @@ public static class SkyreachBuilder
         Cut(g, "WallWindow-8m", 56, L5, 12.5f, E, 7f);                                   // z 1..9: ramp B arrives (none)
         Post(g, 56, L5, 16, E, N, 4f);
         Tunnel("East annex 2 to 1", new Vector3(53, G, 4.5f), new Vector3(59, G, 4.5f), "run");
-        K(g, "Ramp-8x10m", new Vector3(68, G - 1f, 21), 180f);           // A: the yard → annex 1, rising south
-        K(g, "Ramp-8x10m", new Vector3(61, L5 - 1f, 5), -90f);           // B: annex 1 → annex 2, rising west (clear of the mesa's wall)
-        K(g, "Ramp-8x10m", new Vector3(44, L10 - 1f, 5), 180f);          // C: annex 2 → mesa roof, rising south
+        K(g, "Ramp-8x10m", new Vector3(68, G, 21), 0f);           // A: the yard → annex 1, rising south
+        K(g, "Ramp-8x10m", new Vector3(61, L5, 5), 90f);           // B: annex 1 → annex 2, rising west (clear of the mesa's wall)
+        K(g, "Ramp-8x10m", new Vector3(44, L10, 5), 0f);          // C: annex 2 → mesa roof, rising south
 
         // Hard: step blocks against the west face: step 1 (z −48..−40, 5) with a climb face, step 2 (z −40..−32, 10) with a
         // climb face above step 1's roof, the mesa's climb face above step 2's roof
@@ -549,9 +549,9 @@ public static class SkyreachBuilder
         Wall(g, "Archway-8m", -56, L15, 28, W); Cut(g, LowerWall(), -56, L15, 35.5f, W, 7f);
         Cut(g, "WallWindow-8m", -56, L20, 27.5f, W, 7f);                              // z 31..39: ramp B arrives
         Post(g, -56, L20, 24, W, S, 4f);
-        K(g, "Ramp-8x10m", new Vector3(-68, L15 - 1f, 19), 0f);          // A: U roof → annex 1 (20), rising north
-        K(g, "Ramp-8x10m", new Vector3(-61, L20 - 1f, 35), 90f);         // B: annex 1 → annex 2 (25), rising east
-        K(g, "Ramp-8x10m", new Vector3(-44, L25 - 1f, 35), 0f);          // C: annex 2 → High mesa roof (30), rising north
+        K(g, "Ramp-8x10m", new Vector3(-68, L15, 19), 180f);          // A: U roof → annex 1 (20), rising north
+        K(g, "Ramp-8x10m", new Vector3(-61, L20, 35), -90f);         // B: annex 1 → annex 2 (25), rising east
+        K(g, "Ramp-8x10m", new Vector3(-44, L25, 35), 180f);          // C: annex 2 → High mesa roof (30), rising north
 
         // The Crown (45) on the High mesa's north-west: hollow, a door south, steps up to a hatch, a lookout on top
         const float cx0 = -72, cx1 = -56, cz0 = 56, cz1 = 72;
@@ -620,7 +620,7 @@ public static class SkyreachBuilder
         // The pier from the undercroft's cliff mouth (z −80) to the dock (rim at z −95)
         K(g, "Bridge-8x4m", new Vector3(PassageCell.x, U - 1f, -87.5f), 90f, new Vector3(15f / 8f, 1f, 1f));
         // Back up to the town: a long ramp (−5 → 0) from the dock's north rim, then a bridge onto the town's south rim
-        var ramp = K(g, "Ramp-16x8m", new Vector3(-12, U - 1f, -88), 0f);
+        var ramp = K(g, "Ramp-16x8m", new Vector3(-12, U, -88), 180f);
         PropsUnder(g, ramp, 1f, new Vector2(0, -4), new Vector2(0, 4));
         K(g, "Platform-8x4m", new Vector3(-12, G - 1f, -78), 0f);
         K(g, "Platform-8x4m", new Vector3(-12, G - 1f, -74.5f), 0f, new Vector3(1f, 1f, 0.75f));

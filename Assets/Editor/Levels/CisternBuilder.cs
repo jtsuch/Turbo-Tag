@@ -129,30 +129,30 @@ public static class CisternBuilder
     {
         var g = Group("Ledges");
         // A main: stairs climbing west up the stair room's north row to the walk at 5
-        K(g, "Stairs-8x10m", new Vector3(-59, G - 1f, -12), -90f);
+        K(g, "Stairs-8x10m", new Vector3(-59, G, -12), 90f);
         // A Back: stairs south up into A site's north side
-        K(g, "Stairs-8x10m", new Vector3(-52, G - 1f, 37), 180f);
+        K(g, "Stairs-8x10m", new Vector3(-52, G, 37), 0f);
         // Defense spawn: stairs south up to the high walk
-        K(g, "Stairs-8x10m", new Vector3(-4, G - 1f, 37), 180f);
+        K(g, "Stairs-8x10m", new Vector3(-4, G, 37), 0f);
 
         // Mid: a ledge at 0 along the west wall (Mid Court → A Under), stairs up to it from the floor at −5, and the
         // high walk's balcony at 5 along the north wall (a ledge grab up from the ledge's north end)
         Balcony(g, -16, -8, -16, 16, G, 'E', -4f);
-        K(g, "Stairs-8x10m", new Vector3(-3, D - 1f, -4), -90f);
+        K(g, "Stairs-8x10m", new Vector3(-3, D, -4), 90f);
         BalconyOver(g, -16, 16, 16, 24, L5, 'S', D);   // Its pillars stand on the floor at −5
 
         // Mid Stairs: a landing at 0 inside B lobby's door, stairs down west along the south row to the floor at −5
         // (the door into mid is in the north row, clear of the flight)
         Balcony(g, 24, 32, -32, -16, G, 'W', -28f);
-        K(g, "Stairs-8x10m", new Vector3(19, D - 1f, -28), 90f);
+        K(g, "Stairs-8x10m", new Vector3(19, D, -28), -90f);
 
         // B pit: ledges at 0 along the south and north walls, a perch at 5 over the north ledge (from the high walk),
         // stairs from the pit floor up to each ledge
         Balcony(g, 32, 64, -8, 0, G, 'N', 52f);
         Balcony(g, 32, 64, 16, 24, G, 'S', 60f);
         Balcony(g, 32, 48, 16, 24, L5, 'S');
-        K(g, "Stairs-8x10m", new Vector3(60, D - 1f, 11), 0f);
-        K(g, "Stairs-8x10m", new Vector3(52, D - 1f, 5), 180f);
+        K(g, "Stairs-8x10m", new Vector3(60, D, 11), 180f);
+        K(g, "Stairs-8x10m", new Vector3(52, D, 5), 0f);
     }
 
     // ─── Dressing ─────────────────────────────────────────────────────────────

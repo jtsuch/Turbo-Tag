@@ -517,6 +517,257 @@ public static class KitLevel
     // The yaw that turns a wall's face (its −Z side, where the body is) toward outward
     public static float Facing(Vector3 outward) => Mathf.Atan2(-outward.x, -outward.z) * Mathf.Rad2Deg;
 
+    // ─── 5 m walls (Nov 30, Justin: one edge where wall meets ceiling) ─────────────────────────────────
+    //
+    // The kit's storey walls are 5 m now (10 m tall ones): slab top to the next slab top, the slab above inside them.
+    // The builders still lay walls out the old way (4 m panels, 1 m bands between storeys, upper panels stretched to
+    // 9 m, posts by those heights), so RestackWalls runs at the end of every build (from CheckOverlaps) and turns that
+    // into the new layout: in each wall line, bottom up, every panel takes its height plus the metre it absorbs (4 → 5,
+    // 9 → 10), bands it covers go, the top panel fills to the line's top, and the top rises a metre wherever the space
+    // above the wall is free (a roof slab inside it: one flush edge, no L-shaped step, no slit). Where something sits in
+    // the wall line (a slab crossing it), the run keeps its old height.
+
+    private static readonly Dictionary<string, (float was, float now)> WallHeights = new()
+    {
+        ["Wall-Mid-8m"] = (4f, 5f), ["Wall-Upper-8m"] = (4f, 5f), ["Wall-Hazard-8m"] = (4f, 5f), ["Wall-Grid-8m"] = (4f, 5f),
+        ["Wall-Vented-8m"] = (4f, 5f), ["Wall-Climb-8m"] = (4f, 5f), ["WallRunPanel-8m"] = (4f, 5f), ["Wall-Pipes-8m"] = (4f, 5f),
+        ["WallWindow-8m"] = (4f, 5f), ["Archway-8m"] = (4f, 5f), ["Wall-Niche-8m"] = (4f, 5f), ["Wall-NichePass-8m"] = (4f, 5f),
+        ["Wall-SlideGap-8m"] = (4f, 5f), ["Wall-4x4m"] = (4f, 5f), ["WallCorner-Inner-4m"] = (4f, 5f), ["WallCorner-Outer-4m"] = (4f, 5f),
+        ["Wall-Curved-8m"] = (4f, 5f), ["WallCornerPost-1x5m"] = (4f, 5f),
+        ["Wall-Tall-8m"] = (9f, 10f), ["WallCornerPost-1x10m"] = (9f, 10f), ["Wall-Niche-High-8m"] = (7f, 10f),
+    };
+
+    private static readonly HashSet<string> Openings = new()
+        { "Archway-8m", "WallWindow-8m", "Wall-Niche-8m", "Wall-NichePass-8m", "Wall-SlideGap-8m", "Wall-Niche-High-8m" };
+
+    // Straight panels (grouped by wall plane); posts and corner pieces are grouped by their square
+    private static readonly HashSet<string> Squares = new()
+        { "WallCornerPost-1x5m", "WallCornerPost-1x10m", "WallCorner-Inner-4m", "WallCorner-Outer-4m", "Wall-Curved-8m" };
+
+    private class WallPiece
+    {
+        public Transform t; public string id; public float was, now, assetY, y0, len; public Bounds b;
+        public bool Band => id == "Wall-Mid-8m" && len < 1.05f;
+    }
+
+    public static void RestackWalls()
+    {
+        Physics.SyncTransforms();
+        var pieces = new List<WallPiece>();
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (!PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject) || !WallHeights.TryGetValue(t.name, out var h)) continue;
+            var src = PrefabUtility.GetCorrespondingObjectFromSource(t.gameObject);
+            float assetY = src != null ? src.transform.localScale.y : 1f;
+            var cols = System.Array.FindAll(t.GetComponentsInChildren<Collider>(true), c => !c.isTrigger);
+            if (cols.Length == 0) continue;
+            Bounds b = cols[0].bounds;
+            foreach (var c in cols) b.Encapsulate(c.bounds);
+            pieces.Add(new WallPiece { t = t, id = t.name, was = h.was, now = h.now, assetY = assetY, y0 = t.position.y,
+                                       len = h.was * t.localScale.y / assetY, b = b });
+        }
+        var mine = new HashSet<Transform>();
+        var byT = new Dictionary<Transform, WallPiece>();
+        foreach (var p in pieces) { mine.Add(p.t); byT[p.t] = p; }
+
+        var lines = new List<List<WallPiece>>();
+        foreach (var p in pieces)
+        {
+            List<WallPiece> home = null;
+            foreach (var line in lines) if (SameLine(p, line[0])) { home = line; break; }
+            if (home == null) lines.Add(home = new List<WallPiece>());
+            home.Add(p);
+        }
+
+        int restacked = 0, raised = 0, bands = 0, kept = 0, lifted = 0, lows = 0;
+        var squashed = new List<string>();
+        // Panels first, then posts and corner pieces (which may have to start a metre higher, over a grown panel)
+        lines.Sort((u, v) => Squares.Contains(u[0].id).CompareTo(Squares.Contains(v[0].id)));
+        bool synced = false;
+        foreach (var line in lines)
+        {
+            line.Sort((a, c) => a.y0.CompareTo(c.y0));
+            if (Squares.Contains(line[0].id))
+            {
+                if (!synced) { Physics.SyncTransforms(); synced = true; }
+                // A post that started at an old band (4..5) over a panel that now fills that metre starts on its top
+                foreach (var p in line)
+                    if (p.len > 1.5f && !FreeAbove(p.b, p.y0, mine, p.t, true)) { p.y0 += 1f; p.len -= 1f; lifted++; }
+            }
+            int i = 0;
+            while (i < line.Count)
+            {
+                // A run: pieces whose old spans touch
+                int j = i;
+                float a = line[i].y0, top = line[i].y0 + line[i].len;
+                while (j + 1 < line.Count && line[j + 1].y0 <= top + 0.05f) { j++; top = Mathf.Max(top, line[j].y0 + line[j].len); }
+                var run = line.GetRange(i, j - i + 1);
+                i = j + 1;
+
+                var main = run.FindAll(p => !p.Band);
+                Bounds foot = run[0].b;
+                foreach (var p in run) foot.Encapsulate(p.b);
+                bool free = FreeAbove(foot, top, mine, null, false, byT, run);
+                float end = free ? top + 1f : top;
+                if (free) raised++; else kept++;
+                if (main.Count == 0)
+                {
+                    foreach (var p in run) Set(p, p.y0, p.len);   // A strip under an open storey: stays, at the new scale
+                    continue;
+                }
+                // Bands under the first panel stay (a strip over the slab edge a stack stands on); the rest are absorbed
+                float cursor = main[0].y0;
+                foreach (var p in run)
+                    if (p.Band) { if (p.y0 < cursor - 0.05f) Set(p, p.y0, p.len); else { Object.DestroyImmediate(p.t.gameObject); bands++; } }
+                for (int k = 0; k < main.Count; k++)
+                {
+                    var p = main[k];
+                    bool last = k == main.Count - 1;
+                    // A storey panel takes the metre it absorbs (4 → 5, 9 → 10); a filler stretched over a band already had it
+                    bool filler = k > 0 && Mathf.Abs(p.len / p.was - 1f) > 0.01f;
+                    float want = last ? end - cursor : filler ? p.len : p.len + (p.now - p.was);
+                    if (!last && cursor + want > end - 0.5f) want = Mathf.Max(0.5f, end - 0.5f - cursor);
+                    if (Openings.Contains(p.id) && p.now == 5f && Mathf.Abs(want - 4f) < 0.1f && LowVariant(p.id) is GameObject low)
+                    {
+                        var go = (GameObject)PrefabUtility.InstantiatePrefab(low, p.t.parent);
+                        go.transform.SetPositionAndRotation(new Vector3(p.t.position.x, cursor, p.t.position.z), p.t.rotation);
+                        var sc = p.t.localScale; sc.y = low.transform.localScale.y * want / 4f; go.transform.localScale = sc;
+                        Object.DestroyImmediate(p.t.gameObject);
+                        lows++;
+                    }
+                    else
+                    {
+                        Set(p, cursor, want);
+                        if (want < p.now - 0.01f && Openings.Contains(p.id) && p.len >= p.was - 0.01f)
+                            squashed.Add($"{p.id} ({p.t.position.x:0.#}, {cursor:0.#}, {p.t.position.z:0.#}) {want:0.0} m");
+                    }
+                    cursor += want;
+                    restacked++;
+                }
+            }
+        }
+        Physics.SyncTransforms();
+        report.Add($"walls (5 m kit): {restacked} panels restacked, {bands} bands dropped, {raised} runs raised to the slab above, {kept} kept (something above), {lifted} posts lifted off grown panels, {lows} openings under a slab as their 4 m variant");
+        foreach (var q in squashed) report.Add($"! shorter opening: {q}");
+
+        static void Set(WallPiece p, float y, float len)
+        {
+            var pos = p.t.position; pos.y = y; p.t.position = pos;
+            var sc = p.t.localScale; sc.y = p.assetY * len / p.now; p.t.localScale = sc;
+        }
+    }
+
+    // ─── 4 m variants of the opening pieces, for wall lines a slab passes over (it fills their top metre) ────
+    // Made from the kit prefab (Assets/Environment/Generated/KitLow/{id}-Low.prefab, remade when the kit's is newer):
+    // everything above 3.6 m (the archway's lintel bottom, the highest opening top) squashed into 3.6..4, so doors,
+    // windows, squeezes and slide gaps keep their exact size. Meshes and mesh colliders alike.
+    private const string LowFolder = "Assets/Environment/Generated/KitLow/";
+    private const float LowKeep = 3.6f;
+    private static readonly Dictionary<string, GameObject> lowCache = new();
+
+    public static GameObject LowVariant(string id)
+    {
+        if (lowCache.TryGetValue(id, out var cached) && cached != null) return cached;
+        string src = KitFolder + id + ".prefab", dst = LowFolder + id + "-Low.prefab";
+        var srcAsset = AssetDatabase.LoadAssetAtPath<GameObject>(src);
+        if (srcAsset == null) return null;
+        var existing = AssetDatabase.LoadAssetAtPath<GameObject>(dst);
+        if (existing != null && System.IO.File.GetLastWriteTimeUtc(dst) >= System.IO.File.GetLastWriteTimeUtc(src))
+            return lowCache[id] = existing;
+
+        System.IO.Directory.CreateDirectory(LowFolder);
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(srcAsset);
+        PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        go.transform.SetPositionAndRotation(Vector3.zero, srcAsset.transform.rotation);
+        go.transform.localScale = srcAsset.transform.localScale;
+        go.name = id + "-Low";
+        float Squash(float y) => y <= LowKeep ? y : LowKeep + (y - LowKeep) * (4f - LowKeep) / (5f - LowKeep);
+        var made = new Dictionary<(Mesh, Transform), Mesh>();
+        Mesh Low(Mesh m, Transform t)
+        {
+            if (made.TryGetValue((m, t), out var done)) return done;
+            var copy = Object.Instantiate(m);
+            copy.name = m.name + "_Low";
+            var v = copy.vertices;
+            for (int i = 0; i < v.Length; i++)
+            {
+                Vector3 w = t.TransformPoint(v[i]);
+                w.y = Squash(w.y);
+                v[i] = t.InverseTransformPoint(w);
+            }
+            copy.vertices = v;
+            copy.RecalculateBounds();
+            return made[(m, t)] = copy;
+        }
+        foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true)) if (mf.sharedMesh != null) mf.sharedMesh = Low(mf.sharedMesh, mf.transform);
+        foreach (var mc in go.GetComponentsInChildren<MeshCollider>(true)) if (mc.sharedMesh != null) mc.sharedMesh = Low(mc.sharedMesh, mc.transform);
+        foreach (var bc in go.GetComponentsInChildren<BoxCollider>(true))
+        {
+            // A box: its top and bottom squashed (only for boxes standing upright)
+            Vector3 lo = bc.transform.TransformPoint(bc.center - bc.size / 2f), hi = bc.transform.TransformPoint(bc.center + bc.size / 2f);
+            if (Mathf.Abs(Vector3.Dot(bc.transform.up, Vector3.up)) < 0.99f) continue;
+            float y0 = Squash(Mathf.Min(lo.y, hi.y)), y1 = Squash(Mathf.Max(lo.y, hi.y));
+            Vector3 c = bc.transform.InverseTransformPoint(new Vector3(0f, (y0 + y1) / 2f, 0f));
+            bc.center = new Vector3(bc.center.x, c.y, bc.center.z);
+            bc.size = new Vector3(bc.size.x, (y1 - y0) / Mathf.Abs(bc.transform.lossyScale.y), bc.size.z);
+        }
+        // The meshes live in one asset next to the prefab
+        string meshPath = LowFolder + id + "-Low_Meshes.asset";
+        AssetDatabase.DeleteAsset(meshPath);
+        Mesh first = null;
+        foreach (var m in made.Values)
+        {
+            if (first == null) { AssetDatabase.CreateAsset(m, meshPath); first = m; }
+            else AssetDatabase.AddObjectToAsset(m, first);
+        }
+        var saved = PrefabUtility.SaveAsPrefabAsset(go, dst);
+        Object.DestroyImmediate(go);
+        AssetDatabase.SaveAssets();
+        return lowCache[id] = saved;
+    }
+
+    private static bool SameLine(WallPiece p, WallPiece q)
+    {
+        bool sp = Squares.Contains(p.id), sq = Squares.Contains(q.id);
+        if (sp != sq) return false;
+        bool post(WallPiece w) => w.id.StartsWith("WallCornerPost");
+        if (sp)
+            return (p.id == q.id || post(p) && post(q)) && Mathf.Abs(p.b.center.x - q.b.center.x) < 0.2f && Mathf.Abs(p.b.center.z - q.b.center.z) < 0.2f;
+        // The same facing and inner face, overlapping along the wall by more than half a metre
+        if (Vector3.Dot(p.t.forward, q.t.forward) < 0.99f) return false;
+        if (Mathf.Abs(Vector3.Dot(p.t.position - q.t.position, p.t.forward)) > 0.1f) return false;
+        Vector3 along = p.t.right;
+        Vector3 axis = new(Mathf.Abs(along.x), 0f, Mathf.Abs(along.z));
+        float pa = Vector3.Dot(p.b.center, along), qa = Vector3.Dot(q.b.center, along);
+        float pe = Vector3.Dot(p.b.extents, axis), qe = Vector3.Dot(q.b.extents, axis);
+        return Mathf.Min(pa + pe, qa + qe) - Mathf.Max(pa - pe, qa - qe) > 0.5f;
+    }
+
+    // Nothing but walls in the metre above a wall's footprint at height y (so it can rise to the slab beside it)
+    // (onlyWalls: the other way round, is any other wall panel there; self excluded)
+    private static bool FreeAbove(Bounds foot, float y, HashSet<Transform> walls, Transform self = null, bool onlyWalls = false,
+                                  Dictionary<Transform, WallPiece> spans = null, List<WallPiece> own = null)
+    {
+        Vector3 c = new(foot.center.x, y + 0.5f, foot.center.z);
+        Vector3 half = new(Mathf.Max(0.01f, foot.extents.x - 0.06f), 0.46f, Mathf.Max(0.01f, foot.extents.z - 0.06f));
+        foreach (var hit in Physics.OverlapBox(c, half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (!hit.transform.IsChildOf(root)) continue;
+            var inst = PrefabUtility.GetOutermostPrefabInstanceRoot(hit.gameObject);
+            bool wall = inst != null && walls.Contains(inst.transform);
+            if (onlyWalls) { if (wall && inst.transform != self && !Squares.Contains(inst.name)) return false; continue; }
+            if (wall)
+            {
+                // Another wall (a corner, a line crossing): in the way where it was meant to stand
+                if (spans == null || !spans.TryGetValue(inst.transform, out var q) || (own != null && own.Contains(q))) continue;
+                if (q.y0 < y + 0.95f && q.y0 + q.len > y + 0.05f) return false;
+                continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
     /// <summary>A wall panel on a footprint edge (its middle at x, z), standing just outside it facing outward.</summary>
     public static GameObject Wall(Transform g, string id, float x, float y, float z, Vector3 outward, float yScale = 1f) =>
         K(g, id, new Vector3(x, y, z), Facing(outward), new Vector3(1f, yScale, 1f));
@@ -532,7 +783,7 @@ public static class KitLevel
             Vector3 mx = q * Vector3.left, mz = q * Vector3.back;
             if (!(Close(mx, outA) && Close(mz, outB)) && !(Close(mx, outB) && Close(mz, outA))) continue;
             bool tall = height > 4.5f;
-            K(g, tall ? "WallCornerPost-1x9m" : "WallCornerPost-1x4m", new Vector3(x, y, z), yaw,
+            K(g, tall ? "WallCornerPost-1x10m" : "WallCornerPost-1x5m", new Vector3(x, y, z), yaw,
               new Vector3(1f, height / (tall ? 9f : 4f), 1f));
             return;
         }
@@ -625,6 +876,7 @@ public static class KitLevel
     /// </summary>
     public static void CheckOverlaps()
     {
+        RestackWalls();   // The 5 m walls first: the overlaps are checked on what stays
         Physics.SyncTransforms();
         var pieces = new List<(GameObject go, Collider[] cols, Bounds b)>();
         foreach (var t in root.GetComponentsInChildren<Transform>(true))
@@ -1025,7 +1277,7 @@ public static class KitLevel
     public static Vector2[] Stairs(Transform g, float x, float topEdge, float floor, bool north)
     {
         float centre = north ? topEdge - 5f : topEdge + 5f;
-        K(g, "Stairs-8x10m", new Vector3(x, floor - 1f, centre), north ? 0f : 180f);
+        K(g, "Stairs-8x10m", new Vector3(x, floor, centre), north ? 180f : 0f);
         return north ? new[] { new Vector2(x, topEdge - 4f), new Vector2(x, topEdge - 12f) }
                      : new[] { new Vector2(x, topEdge + 4f), new Vector2(x, topEdge + 12f) };
     }

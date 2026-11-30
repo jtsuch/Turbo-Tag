@@ -193,12 +193,12 @@ public static class FractureBuilder
         Tunnel("Bluff hall to deck room", new Vector3(-66, G, -52), new Vector3(-62, G, -52), "run");
         Tunnel("Bluff mezzanine door", new Vector3(-66, L5, -36), new Vector3(-62, L5, -36), "run");
         Mezzanine(g, -80, -64, -40, -32, L5, 'S');
-        K(g, "Stairs-8x10m", new Vector3(-76, G - 1f, -45), 0f);
+        K(g, "Stairs-8x10m", new Vector3(-76, G, -45), 180f);
         Lamp(g, new Vector3(-72, 7f, -48), 18f);
 
         Building(g, "Bluff Deck", -64, -48, -56, -32, G, 1, south: "CX", north: "WP", west: null, east: "DGM", posts: "SE NE");
-        K(g, "Ramp-8x10m", new Vector3(-52, G - 1f, -61), 0f);          // Ground → deck, rising north
-        K(g, "Ramp-8x10m", new Vector3(-59, L5 - 1f, -44), -90f);       // Deck → Bluff roof, rising west
+        K(g, "Ramp-8x10m", new Vector3(-52, G, -61), 180f);          // Ground → deck, rising north
+        K(g, "Ramp-8x10m", new Vector3(-59, L5, -44), 90f);       // Deck → Bluff roof, rising west
         K(g, "Shed-4x4m", new Vector3(-72, L10, -48), 0f, Vector3.one * ShedScale);   // The Bluff hut
         Tunnel("Bluff hut door", new Vector3(-72, L10, -54), new Vector3(-72, L10, -49), "run");
         Lamp(g, new Vector3(-56, 3f, -44), 12f);
@@ -262,12 +262,12 @@ public static class FractureBuilder
         Tunnel("Terrace hall to deck room", new Vector3(62, G, -60), new Vector3(66, G, -60), "run");
         Tunnel("Terrace mezzanine door", new Vector3(66, L5, -76), new Vector3(62, L5, -76), "run");
         Mezzanine(g, 64, 80, -80, -72, L5, 'N');
-        K(g, "Stairs-8x10m", new Vector3(76, G - 1f, -67), 180f);
+        K(g, "Stairs-8x10m", new Vector3(76, G, -67), 0f);
         Lamp(g, new Vector3(72, 7f, -64), 18f);
 
         Building(g, "Terrace Deck", 48, 64, -80, -56, G, 1, south: "WP", north: "XC", west: "DGM", east: null, posts: "SW NW");
-        K(g, "Ramp-8x10m", new Vector3(52, G - 1f, -51), 180f);         // Ground → deck, rising south
-        K(g, "Ramp-8x10m", new Vector3(59, L5 - 1f, -68), 90f);         // Deck → Terrace roof, rising east
+        K(g, "Ramp-8x10m", new Vector3(52, G, -51), 0f);         // Ground → deck, rising south
+        K(g, "Ramp-8x10m", new Vector3(59, L5, -68), -90f);         // Deck → Terrace roof, rising east
         Lamp(g, new Vector3(56, 3f, -68), 12f);
 
         // The East Block (15) on the Terrace's roof over the mezzanine: its floor is the Terrace roof, so the hatch there
@@ -298,11 +298,11 @@ public static class FractureBuilder
         // Up out of it: a switchback. A rises north (0 → 5) along the west wall onto a landing across the north end, B rises
         // south (5 → 10) along the east wall onto a landing joined to the plateau roof. Under B and the landings runs a
         // passage (the slide gap and the east door come into it; the north doors and a niche open off it)
-        K(g, "Ramp-8x10m", new Vector3(-60, G - 1f, 9), 0f);
+        K(g, "Ramp-8x10m", new Vector3(-60, G, 9), 180f);
         foreach (float x in new[] { -60f, -52f }) foreach (float z in new[] { 16f, 20f }) K(g, "Platform-8x4m", new Vector3(x, L5 - 1f, z), 0f);
         foreach (float x in new[] { -60f, -52f }) K(g, "Platform-8x4m", new Vector3(x, L5 - 1f, 23f), 0f, new Vector3(1f, 1f, 0.5f));
         foreach (float x in new[] { -60f, -52f }) foreach (float z in new[] { 16f, 20f }) Ceiling(g, x, L5 - 1f, z, 0f, 1f, 0.5f);
-        K(g, "Ramp-8x10m", new Vector3(-52, L5 - 1f, 9), 180f);
+        K(g, "Ramp-8x10m", new Vector3(-52, L5, 9), 0f);
         K(g, "Platform-8x4m", new Vector3(-52, L10 - 1f, 2), 0f);
         Tunnel("Courtyard passage (under the landing)", new Vector3(-60, G, 26), new Vector3(-56, G, 15), "run");
         Tunnel("Courtyard passage (under B)", new Vector3(-52, G, 16), new Vector3(-52, G, 1), "run");
@@ -345,7 +345,7 @@ public static class FractureBuilder
         // onto the North hall's roof
         foreach (float z in new[] { 42f, 46f }) K(g, "Platform-8x4m", new Vector3(-36, L10 - 1f, z), 0f);
         foreach (float y in new[] { 0f, 4.5f }) K(g, "Pillar-Round-2m", new Vector3(-36, y, 44), 0f, new Vector3(1f, 1.125f, 1f));
-        var bridge = K(g, "Ramp-16x8m", new Vector3(-24, L5 - 1f, 44), -90f);
+        var bridge = K(g, "Ramp-16x8m", new Vector3(-24, L5, 44), 90f);
         PropsUnder(g, bridge, 1f, new Vector2(-3, 0), new Vector2(3, 0));
         Lamp(g, new Vector3(-36, 6, 4), 18f);
     }
@@ -360,7 +360,7 @@ public static class FractureBuilder
 
         // The North hall (roof 5): the ramp bridge from the West lands on its roof; a ramp down off its north side
         Building(g, "North Hall", -16, 0, 40, 56, G, 1, south: "DN", north: "XG", west: "WP", east: "DW");
-        K(g, "Ramp-8x10m", new Vector3(-12, G - 1f, 61), 180f);          // Ground → roof, rising south
+        K(g, "Ramp-8x10m", new Vector3(-12, G, 61), 0f);          // Ground → roof, rising south
         Lamp(g, new Vector3(-8, 3f, 48), 12f);
 
         // The Mesa: a two-storey hall (roof 10) with a mezzanine (5) along its north wall and a hatch over it; on its roof
@@ -378,7 +378,7 @@ public static class FractureBuilder
         Tunnel("Annex slide gap", new Vector3(38, G, 76), new Vector3(42, G, 76), "crawl");
         Cubby("Annex slide gap", new Vector3(40, G, 76), "prone/slide, the annex into the Mesa hall");
         Mezzanine(g, 40, 80, 76, 80, L5, 'S');
-        K(g, "Stairs-8x10m", new Vector3(60, G - 1f, 71), 0f);
+        K(g, "Stairs-8x10m", new Vector3(60, G, 71), 180f);
         Container(g, 44, L5, 78, 0f);                                     // On the mezzanine: a jump to the hatch's edge
         Lamp(g, new Vector3(60, 7f, 60), 22f);
 
@@ -386,13 +386,13 @@ public static class FractureBuilder
         // Its south face: a window panel cut to 7 m, then the hollow ramp's mouth (the ramp stands clear of the Mesa's wall)
         K(g, "WallWindow-8m", new Vector3(27.5f, G, 64), 180f, new Vector3(7f / 8f, 1f, 1f));
         K(g, "Ramp-Hollow-8x10m", new Vector3(35, G, 59), 180f);           // Ground → annex roof, rising north
-        InsideTunnel("Under the annex ramp", new Vector3(35, 0, 59.5f), new Vector3(35, 0, 66f));
+        InsideTunnel("Under the annex ramp", new Vector3(35, 0, 62.4f), new Vector3(35, 0, 66f));   // The room is the last 2 m under its top (Nov 30 kit)
         Cubby("Under the annex ramp", new Vector3(35, G, 62), "standing near its mouth (3.3–4.3 m), opens into the annex");
-        K(g, "Ramp-8x10m", new Vector3(35, L5 - 1f, 76), 90f);             // Annex roof → Mesa roof, rising east
+        K(g, "Ramp-8x10m", new Vector3(35, L5, 76), -90f);             // Annex roof → Mesa roof, rising east
         Lamp(g, new Vector3(32, 3f, 72), 12f);
 
         Building(g, "Mesa Top", 56, 80, 56, 80, L10, 1, south: "WDC", north: "WPW", west: "DXN", east: "PWP", drop: "NE");
-        K(g, "Ramp-8x10m", new Vector3(51, L10 - 1f, 68), 90f);            // Mesa roof → Mesa top, rising east
+        K(g, "Ramp-8x10m", new Vector3(51, L10, 68), -90f);            // Mesa roof → Mesa top, rising east
         Lamp(g, new Vector3(64, L10 + 3f, 64), 14f);
 
         // The North tower: 16 × 16 on the Mesa top, one row of tall walls (15..24) with a door west; roof 25 with a hatch;

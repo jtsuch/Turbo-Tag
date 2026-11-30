@@ -219,7 +219,7 @@ public static class RoomLevel
                 float px = q.x == v.x ? vx + 1f : vx, pz = q.y == v.y ? vz + 1f : vz;
                 int y = 5 * st;
                 float h = slabs.Contains((q, y + 4)) ? 4f : 5f;
-                K(g, "WallCornerPost-1x4m", new Vector3(px, y, pz), 0f, new Vector3(1f, h / 4f, 1f));
+                K(g, "WallCornerPost-1x5m", new Vector3(px, y, pz), 0f, new Vector3(1f, h / 4f, 1f));
                 posts++;
             }
         }

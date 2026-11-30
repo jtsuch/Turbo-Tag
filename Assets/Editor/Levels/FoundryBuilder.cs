@@ -286,7 +286,7 @@ public static class FoundryBuilder
         // Its ceiling: the service yard's tiles over its west half; the east half is the open trench
         foreach (float z in new[] { -20f, -12f }) Ceiling(g, 12, L0 - 1, z);
         // Out: a ramp up the trench rising south, straight onto the docks (−5 → 0)
-        K(g, "Ramp-8x10m", new Vector3(20, Service - 1, -19), 180f);
+        K(g, "Ramp-8x10m", new Vector3(20, Service, -19), 0f);
         Lamp(g, new Vector3(14, Service + 3.5f, -14), 14f);
     }
 
@@ -332,7 +332,7 @@ public static class FoundryBuilder
         for (float x = -36; x <= -12; x += 8) { K(g, "Platform-8x4m", new Vector3(x, L5 - 1, 46), 0f); Ceiling(g, x, L5 - 1, 46, 0f, 1f, 0.5f); }
         for (float x = -36; x <= -12; x += 8) K(g, "Beam-8m", new Vector3(x, L5 - 2, 45), 0f);
         foreach (float x in new[] { -32f, -24f, -16f }) K(g, "Pillar-Round-2m", new Vector3(x, 0, 45), 0f, new Vector3(1f, 0.75f, 1f));
-        K(g, "Stairs-8x10m", new Vector3(-20, L0 - 1, 39), 0f);
+        K(g, "Stairs-8x10m", new Vector3(-20, L0, 39), 180f);
         foreach (float x in new[] { -38f, -30f }) K(g, "Railing-2m", new Vector3(x, L5, 44.3f), 0f);
         K(g, "Generator-4x2p5m", new Vector3(-34, 0, 40), 90f);
         Barrier(g, -29, 0, 38, 0f);
@@ -352,7 +352,7 @@ public static class FoundryBuilder
     {
         var g = Group("Loading Dock");
         // A rimmed 16 × 16 deck at 5 (x −8..8, z 32..48) over a low room, in through the factory's east door
-        K(g, "Platform-16x16m", new Vector3(0, L5 - 1, 40), 0f);
+        K(g, "Platform-16x16m", new Vector3(0.5f, L5 - 1, 40), 0f, new Vector3(15f / 16f, 1f, 1f));   // Stops at the factory wall's outer face (x −7): the 5 m wall below rises to it
         for (float x = -4; x <= 4; x += 8) for (float z = 36; z <= 44; z += 8) { Tile(g, "Floor-Inlay-8m", x, z, L0); Ceiling(g, x, L5 - 1, z); }
         // The room's faces: south (the ramp up closes its west half), east, north (the map's edge)
         Wall(g, ClimbWall, 4, 0, FZ0, S);                                                 // Climbs onto the deck
@@ -362,9 +362,9 @@ public static class FoundryBuilder
         Post(g, 8, 0, FZ0, E, S, 4f);
         Post(g, 8, 0, FZ1, E, N, 4f);
         // Up from the yard: a long ramp rising north onto the deck's south edge
-        K(g, "Ramp-16x8m", new Vector3(-4, L0 - 1, 24), 0f);
+        K(g, "Ramp-16x8m", new Vector3(-4, L0, 24), 180f);
         // On up to the factory roof (5 → 10): a ramp along the deck's north half rising west, onto the roof's edge
-        K(g, "Ramp-8x10m", new Vector3(-3, L5 - 1, 44), -90f);
+        K(g, "Ramp-8x10m", new Vector3(-3, L5, 44), 90f);
         // Cover on the deck (clear of both ramps' ends); the hard way up from the yard: a container in front of the room
         // (0 → 3.5 → the wall top 4 → the deck)
         Container(g, 5.5f, L5, 36, 90f);
@@ -446,7 +446,7 @@ public static class FoundryBuilder
         for (float z = -36; z <= 20; z += 8) { K(g, "Platform-8x4m", new Vector3(54, L5 - 1, z), 90f); Ceiling(g, 54, L5 - 1, z, 90f, 1f, 0.5f); }
         for (float z = -36; z <= 20; z += 8) K(g, "Beam-8m", new Vector3(52.5f, L5 - 2, z), 90f);
         foreach (float z in new[] { -32f, -8f, 16f }) K(g, "Pillar-Round-2m", new Vector3(52.5f, 0, z), 0f, new Vector3(1f, 0.75f, 1f));
-        K(g, "Stairs-8x10m", new Vector3(47, L0 - 1, -20), 90f);
+        K(g, "Stairs-8x10m", new Vector3(47, L0, -20), -90f);
         Container(g, 54, L5, -4, 90f);
         K(g, LowerWall(), new Vector3(47, 0, 8), 0f);            // Partitions
         K(g, LowerWall(), new Vector3(46, 0, -28), 90f);
@@ -458,7 +458,7 @@ public static class FoundryBuilder
         K(g, "Ramp-Hollow-8x10m", new Vector3(19, L0, 20), -90f);
         InsideTunnel("Under the yard ramp", new Vector3(25.5f, 0, 20), new Vector3(22f, 0, 20));
         Cubby("Under the yard ramp", new Vector3(22, 0, 20), "standing near its mouth (3.3–4.3 m), opens into the undercroft");
-        K(g, "Ramp-8x10m", new Vector3(35, L5 - 1, -28), 90f);
+        K(g, "Ramp-8x10m", new Vector3(35, L5, -28), -90f);
         // The hard way up each: containers against the faces
         Container(g, 20.5f, L0, -3, 90f);    // 3.5 → the wall top 4 → deck 5
         Container(g, 36.5f, L5, 13, 90f);    // 8.5 → roof 10, against the climb wall, clear of the rafter door

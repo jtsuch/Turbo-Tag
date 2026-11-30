@@ -131,18 +131,18 @@ public static class FacilityBuilder
     {
         var g = Group("Balconies");
         // Defense spawn: stairs east up to the defender walk's archway at 5
-        K(g, "Stairs-8x10m", new Vector3(-61, G - 1f, 0), 90f);
+        K(g, "Stairs-8x10m", new Vector3(-61, G, 0), -90f);
         // Mid: a balcony along the west wall (the defender walk arrives on it), stairs down east from its middle-south
         Balcony(g, -24, -16, -20, 20, L5, 'E', -8f);
-        K(g, "Stairs-8x10m", new Vector3(-11, G - 1f, -8), -90f);
+        K(g, "Stairs-8x10m", new Vector3(-11, G, -8), 90f);
         // A site: a balcony along the back (north) wall, stairs up its west end
         Balcony(g, -64, -32, 52, 60, L5, 'S', -60f);
-        K(g, "Stairs-8x10m", new Vector3(-60, G - 1f, 47), 0f);
+        K(g, "Stairs-8x10m", new Vector3(-60, G, 47), 180f);
         // B site: a ledge along the east wall (upper B main arrives on it), stairs up from the west along its south end
         Balcony(g, -40, -32, -60, -28, L5, 'W', -56f);
-        K(g, "Stairs-8x10m", new Vector3(-45, G - 1f, -56), 90f);
+        K(g, "Stairs-8x10m", new Vector3(-45, G, -56), -90f);
         // B main: stairs north up the stairs room's west side into upper B main
-        K(g, "Stairs-8x10m", new Vector3(12, G - 1f, -41), 0f);
+        K(g, "Stairs-8x10m", new Vector3(12, G, -41), 180f);
     }
 
     // ─── Dressing: cover that breaks the lines ────────────────────────────────
