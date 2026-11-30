@@ -38,7 +38,7 @@ public class Bulldozer : QuickAbility
 
     protected override void Activate()
     {
-        var cam = PlayerCam.Local != null ? PlayerCam.Local.Camera.transform : transform;
+        var cam = View;
         direction = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
         if (direction.sqrMagnitude < 0.01f) direction = transform.forward;
         until = Time.time + chargeSeconds;
@@ -75,7 +75,7 @@ public class Bulldozer : QuickAbility
             TacticalNet.Send(p, TacticalNet.Status.Stun, stunSeconds);
             TacticalNet.Send(p, TacticalNet.Status.Knock, 0f, (direction + side).normalized * 12f + Vector3.up * 6f);
             Sfx.Here(SfxKind.Hit, 0.8f, 0.7f);
-            if (PlayerCam.Local != null) PlayerCam.Local.AddShake(0.25f);
+            if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.AddShake(0.25f);
         }
 
         // Utility in the way: smashed

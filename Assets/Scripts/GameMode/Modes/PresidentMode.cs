@@ -61,7 +61,7 @@ public class PresidentMode : GameMode
     public override void MasterUpdate()
     {
         if (Phase == MatchPhase.Countdown || Phase == MatchPhase.Hiding || Phase == MatchPhase.Active)
-            foreach (var p in PhotonNetwork.PlayerList)
+            foreach (var p in Participants.All)
                 if (PlayerRoles.Get(p) == PlayerRole.None) PlayerRoles.Set(p, PlayerRole.Hider);
 
         switch (Phase)
@@ -90,10 +90,20 @@ public class PresidentMode : GameMode
     /// <summary>Random hunters (at least one President is always left), a random President, the rest defend.</summary>
     private static void AssignRoles()
     {
-        var players = new List<PhotonPlayer>(PhotonNetwork.PlayerList);
+        var players = new List<PhotonPlayer>(Participants.All);
         Shuffle(players);
+        // Bots not allowed the special roles: everyone who may take one goes first (hunters, then the President)
+        if (!MatchRules.BotsTakeRoles)
+        {
+            var first = Participants.Eligible(players);
+            players.RemoveAll(p => first.Contains(p));
+            first.AddRange(players);
+            players = first;
+        }
 
-        int hunterCount = Mathf.Clamp(MatchRules.HunterCount, 1, Mathf.Max(0, players.Count - 1));
+        int eligible = Participants.Eligible(players).Count;
+        // (one person and bots barred: the person hunts and a bot must be President)
+        int hunterCount = Mathf.Clamp(MatchRules.HunterCount, 1, Mathf.Max(1, Mathf.Min(players.Count - 1, MatchRules.BotsTakeRoles || eligible < 2 ? players.Count : eligible - 1)));
         for (int i = 0; i < players.Count; i++)
         {
             PlayerRole role = i < hunterCount ? PlayerRole.Hunter
@@ -145,7 +155,7 @@ public class PresidentMode : GameMode
     public override void OnPhaseChanged(MatchPhase phase)
     {
         if (phase == MatchPhase.Countdown && Spawner.Instance != null)
-            Spawner.Instance.RespawnLocalPlayer();
+            Spawner.Instance.RespawnOwnPlayers();
     }
 
     public override void OnLocalPlayerContact(Player local, Player other)
@@ -153,10 +163,10 @@ public class PresidentMode : GameMode
         if (Phase != MatchPhase.Active) return;
         if (local.Role != PlayerRole.Hunter || other.Role != PlayerRole.President) return;
 
-        int actor = other.ActorNumber;
+        int actor = other.ActorNumber * 7 + local.ActorNumber * 100003;   // Per tagger and target (bots tag from one client)
         if (lastContactRequest.TryGetValue(actor, out float last) && Time.time - last < ContactRetrySeconds) return;
         lastContactRequest[actor] = Time.time;
-        Manager.RequestTag(other);
+        Manager.RequestTag(local, other);
     }
 
     public override bool UsesHunterRoom => true;

@@ -69,7 +69,7 @@ public class LastManStandingMode : FreeForAllMode
     public override void StartMatch()
     {
         tally.Clear();
-        foreach (var player in PhotonNetwork.PlayerList) PlayerRoles.Set(player, PlayerRole.None);
+        foreach (var player in Participants.All) PlayerRoles.Set(player, PlayerRole.None);
         Scores.ResetAll();
         StartRound(1, null);
     }
@@ -80,7 +80,7 @@ public class LastManStandingMode : FreeForAllMode
         round = number;
         roundKills.Clear();
         var everyone = new List<int>();
-        foreach (var p in PhotonNetwork.PlayerList) everyone.Add(p.ActorNumber);
+        foreach (var p in Participants.All) everyone.Add(p.ActorNumber);
         bool sudden = finalists != null;
         var props = new Hashtable
         {
@@ -120,7 +120,7 @@ public class LastManStandingMode : FreeForAllMode
     {
         var alive = new List<PhotonPlayer>();
         int playing = 0;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             if (!InTheRound(p.ActorNumber)) continue;
             playing++;
@@ -164,11 +164,11 @@ public class LastManStandingMode : FreeForAllMode
 
         // After the last round (or a Sudden Death round): one leader wins; a tie for first goes to Sudden Death
         float top = float.MinValue;
-        foreach (var p in PhotonNetwork.PlayerList) top = Mathf.Max(top, Get(p, PlayerKeys.Score));
+        foreach (var p in Participants.All) top = Mathf.Max(top, Get(p, PlayerKeys.Score));
         var leaders = new List<int>();
-        foreach (var p in PhotonNetwork.PlayerList) if (Mathf.Approximately(Get(p, PlayerKeys.Score), top)) leaders.Add(p.ActorNumber);
+        foreach (var p in Participants.All) if (Mathf.Approximately(Get(p, PlayerKeys.Score), top)) leaders.Add(p.ActorNumber);
 
-        if (leaders.Count == 1 || PhotonNetwork.PlayerList.Length < 2)
+        if (leaders.Count == 1 || Participants.All.Length < 2)
         {
             Manager.SetPhase(MatchPhase.MatchEnd, MatchEndSeconds,
                 new Hashtable { [RoomKeys.Winner] = leaders.Count > 0 ? leaders[0] : -1, [RoomKeys.LmsIn] = new int[0] });
@@ -269,7 +269,7 @@ public class LastManStandingMode : FreeForAllMode
 
     private static string NameOf(int actor)
     {
-        var p = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
+        var p = Participants.Find(actor);
         return p == null ? null : string.IsNullOrEmpty(p.NickName) ? $"Player {actor}" : p.NickName;
     }
 

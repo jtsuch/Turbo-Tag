@@ -45,18 +45,26 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
     /// screen plays the ability's sound and burst on this player (<see cref="Fx.Ability"/>).
     /// </summary>
     /// <summary>Owner: the local player used an ability (Search &amp; Destroy: it cancels a plant or defuse).</summary>
+    // Whose abilities these are: the person at this screen, or one of the host's bots (its own properties)
+    private Player Self => self != null ? self : self = GetComponent<Player>();
+    private Photon.Realtime.Player Owner => Self != null ? Self.Owner : photonView.Owner;
+    private bool IsHuman => photonView.IsMine && (Self == null || !Self.IsBot);
+
+    /// <summary>Re-reads the loadout (a bot's is set by the host; bots get no property callbacks).</summary>
+    public void ReapplyLoadout() => ApplyLoadout();
+
     public static event System.Action LocalUsed;
 
     public void CountUse(string abilityId)
     {
-        if (photonView.IsMine) LocalUsed?.Invoke();
-        if (photonView.IsMine && TryGetComponent(out Player self)) self.EndSpawnProtectionNow(); // Attacking ends it
+        if (IsHuman) LocalUsed?.Invoke();
+        if (photonView.IsMine && TryGetComponent(out Player attacker)) attacker.EndSpawnProtectionNow(); // Attacking ends it
         usesThisMatch++;
         usesDirty = true;
         var used = Find(abilityId);
         // The local view: the flipper gestures for the slot (not for the grapples and Leaf Blower, whose left-hand
         // tool already shows in view)
-        if (photonView.IsMine && used != null && used.GestureOnUse && !used.ShowsGrappleGun && !(used is GrappleAbility) && !(used is LeafBlower))
+        if (IsHuman && used != null && used.GestureOnUse && !used.ShowsGrappleGun && !(used is GrappleAbility) && !(used is LeafBlower))
         {
             float gesture = FirstPersonArms.For(GetComponent<Player>())?.Play(used) ?? 0f;
             // Quick, throw and trap uses: the right arm lifts the gun out of the way while the left one works, so it
@@ -66,7 +74,7 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
         }
         // A small camera beat on the user's screen: a flick up for a throw, a nudge for the rest (Dash, Teleport and
         // Bulldozer have their own bigger ones)
-        if (photonView.IsMine && used != null && PlayerCam.Local != null && !(used is Dash) && !(used is Teleport) && !(used is Bulldozer))
+        if (IsHuman && used != null && PlayerCam.Local != null && !(used is Dash) && !(used is Teleport) && !(used is Bulldozer))
         {
             if (used.Slot == AbilitySlot.Throw) PlayerCam.Local.AddRecoil(0.6f);
             else if (used.Slot != AbilitySlot.Basic) PlayerCam.Local.AddShake(used.Slot == AbilitySlot.Quick ? 0.06f : 0.04f);
@@ -133,7 +141,7 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
         if (!usesDirty || Time.time < nextUsesWrite || !photonView.IsMine) return;
         usesDirty     = false;
         nextUsesWrite = Time.time + UsesWriteInterval;
-        NetProps.SetLocal(PlayerKeys.StatAbilitiesUsed, (float)usesThisMatch);
+        NetProps.SetOwn(Owner, PlayerKeys.StatAbilitiesUsed, (float)usesThisMatch);
     }
 
     /// <summary>
@@ -175,9 +183,9 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
 
     private void Start()
     {
-        if (photonView.IsMine) Keybinds.ResetMatchBindings(); // Cheats key changes last one match
-        if (photonView.IsMine && MatchRules.CheatsEnabled) RestoreCustomBindings();
-        if (photonView.IsMine) Keybinds.AbilityKeyClaimed += ReleaseCustomBindingsUsing;
+        if (IsHuman) Keybinds.ResetMatchBindings(); // Cheats key changes last one match
+        if (IsHuman && MatchRules.CheatsEnabled) RestoreCustomBindings();
+        if (IsHuman) Keybinds.AbilityKeyClaimed += ReleaseCustomBindingsUsing;
         if (photonView.IsMine && GameModeManager.Instance != null) GameModeManager.Instance.PhaseChanged += OnPhaseChanged;
         ApplyLoadout();
     }
@@ -192,12 +200,12 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
 
     private void ApplyLoadout()
     {
-        var loadout = AbilityLoadout.Of(photonView.Owner);
+        var loadout = AbilityLoadout.Of(Owner);
         for (int i = 0; i < equipped.Length; i++)
             equipped[i] = Find(loadout[(AbilitySlot)i]);
 
         cheatAbilities.Clear();
-        foreach (var id in NetProps.Of(photonView.Owner, PlayerKeys.CheatAbilities, new string[0]))
+        foreach (var id in NetProps.Of(Owner, PlayerKeys.CheatAbilities, new string[0]))
             cheatAbilities.Add(id);
 
         RefreshEnabled();
@@ -234,7 +242,7 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
         }
 
         // Pressed with nothing left: the HUD shakes the card and buzzes (Nov 28)
-        if (inputEvent == AbilityInputEvent.Down && photonView.IsMine && !ability.IsAwaitingAction
+        if (inputEvent == AbilityInputEvent.Down && IsHuman && !ability.IsAwaitingAction
             && (ability is BasicAbility basic ? basic.CurrentDuration <= 0.01f : !ability.IsReady))
             LocalDenied?.Invoke(ability);
 
@@ -357,7 +365,7 @@ public class AbilityHandler : MonoBehaviourPunCallbacks
 
     public override void OnPlayerPropertiesUpdate(PhotonPlayer target, Hashtable changed)
     {
-        if (target != photonView.Owner) return;
+        if (target != Owner) return;
 
         foreach (var key in changed.Keys)
         {

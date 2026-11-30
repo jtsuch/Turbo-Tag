@@ -58,7 +58,9 @@ public class RaceCheckpoint : MonoBehaviour
     private void OnTriggerEnter(Collider other)
     {
         var player = other.GetComponentInParent<Player>();
-        if (player != null && player.IsLocal) RaceProgress.Reached(this);
+        if (player == null || !player.IsLocal) return;
+        if (player.IsBot) { if (player.TryGetComponent(out BotBrain brain)) brain.ReachedGate(this); }   // A bot's own progress
+        else RaceProgress.Reached(this);
     }
 }
 

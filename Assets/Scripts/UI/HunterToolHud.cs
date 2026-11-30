@@ -73,7 +73,7 @@ public class HunterToolHud : MonoBehaviour
                     && local.Role != PlayerRole.Hunter && manager.Phase == MatchPhase.Active;
         if (!show) { hunterInfo.text = ""; return; }
         var seen = new System.Collections.Generic.List<string>();
-        foreach (var p in Photon.Pun.PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             if (PlayerRoles.Get(p) != PlayerRole.Hunter) continue;
             var cls = HunterClasses.Find(NetProps.Of(p, PlayerKeys.HunterClass, ""));

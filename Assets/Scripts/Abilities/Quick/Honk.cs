@@ -41,7 +41,7 @@ public class Honk : QuickAbility
 
     protected override void Activate()
     {
-        Transform view = cam != null ? cam : PlayerCam.Local != null ? PlayerCam.Local.Camera.transform : transform;
+        Transform view = cam != null ? cam : View;
         Owner.photonView.RPC(nameof(RPC_Honk), RpcTarget.All, view.position, view.forward);
     }
 

@@ -82,7 +82,7 @@ public class Teleport : QuickAbility
         // The gun comes back out (it can't fire until it's up: the same draw as switching weapons)
         if (Owner.Gun != null) Owner.Gun.Draw(Loadout.DrawTimeFor(Owner.Gun.Current));
 
-        if (PlayerCam.Local != null)
+        if (OnMyScreen && PlayerCam.Local != null)
         {
             PlayerCam.Local.ChangeFov(PlayerCam.Local.DefaultFov + fovKick, 0.05f);
             PlayerCam.Local.ResetFov(0.3f);

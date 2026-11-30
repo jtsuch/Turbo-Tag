@@ -100,12 +100,12 @@ public class PlayerGun : MonoBehaviourPun
         if (player != null && player.Animation != null)
         {
             player.Animation.CancelReload();
-            if (FirstPersonArms.Current != null) FirstPersonArms.Current.StopGunClip();   // The last gun's reload stops
+            if (FirstPersonArms.Current != null && !player.IsBot) FirstPersonArms.Current.StopGunClip();   // The last gun's reload stops
             if (drawTime > 0f && Current != null) player.Animation.PlayWeaponSwap(drawTime);
         }
         bloom         = 0f;
         Scoped        = false;
-        if (PhotonNetwork.InRoom) NetProps.SetLocal(PlayerKeys.Gun, Current != null ? Current.Id : "");
+        if (PhotonNetwork.InRoom) NetProps.SetOwn(player.Owner, PlayerKeys.Gun, Current != null ? Current.Id : "");
     }
 
     private float drawStart, drawEnd;
@@ -140,7 +140,7 @@ public class PlayerGun : MonoBehaviourPun
     {
         if (!photonView.IsMine)
         {
-            Current = GunsActive ? GunCatalog.Find(NetProps.Of(photonView.Owner, PlayerKeys.Gun, "")) : null;
+            Current = GunsActive ? GunCatalog.Find(NetProps.Of(player.Owner, PlayerKeys.Gun, "")) : null;
             UpdateSwapAnimation();
         }
 
@@ -154,31 +154,36 @@ public class PlayerGun : MonoBehaviourPun
 
         if (photonView.IsMine && Current != null && Time.time - lastShotAt >= Current.BloomDelay)
             bloom = Mathf.MoveTowards(bloom, 0f, Current.BloomRecovery * Time.deltaTime);
-        if (photonView.IsMine) UpdateScope(shown);
+        if (photonView.IsMine && !player.IsBot) UpdateScope(shown);
         if (!photonView.IsMine || !shown) return;
         if (reloadPending && !IsReloading) { Ammo = Current.Magazine; reloadPending = false; }
 
         // A click that places a trap or throws something never fires too: while an ability waits for the
         // Action key, firing is blocked until that key is let go (the place/throw can land before this runs)
+        // The trigger: the mouse, or a bot's controls
+        var bot = player.IsBot && player.Input != null ? player.Input.Bot : null;
+        bot?.Step();
         KeyCode action = Keybinds.Get(InputAction.Action);
+        bool fireHeld = bot != null ? bot.Fire : Input.GetKey(action);
+        bool fireDown = bot != null ? bot.FireDown : Input.GetKeyDown(action);
+        bool reloadDown = bot != null ? bot.ReloadDown : Input.GetKeyDown(Keybinds.Get(InputAction.Reload));
         if (player.Abilities != null && player.Abilities.IsAwaitingAction) fireBlockedUntilRelease = true;
-        else if (!Input.GetKey(action)) fireBlockedUntilRelease = false;
+        else if (!fireHeld) fireBlockedUntilRelease = false;
         if (fireBlockedUntilRelease) return;
 
         if (!CanShoot) return;
 
         if (Current.Melee)
         {
-            if (Input.GetKeyDown(Keybinds.Get(InputAction.Action)) && Time.time >= nextShotAt && GunPicker.ClosedFrame != Time.frameCount) Swing();
+            if (fireDown && Time.time >= nextShotAt && (bot != null || GunPicker.ClosedFrame != Time.frameCount)) Swing();
             return;
         }
 
-        if (Input.GetKeyDown(Keybinds.Get(InputAction.Reload)) && Ammo < Current.Magazine && !IsReloading)
+        if (reloadDown && Ammo < Current.Magazine && !IsReloading)
             StartReload();
 
-        KeyCode fire = Keybinds.Get(InputAction.Action);
-        bool wantsShot = Current.Automatic || ForceAutomatic ? Input.GetKey(fire) : Input.GetKeyDown(fire);
-        if (wantsShot && !IsReloading && Time.time >= nextShotAt && GunPicker.ClosedFrame != Time.frameCount)
+        bool wantsShot = Current.Automatic || ForceAutomatic ? fireHeld : fireDown;
+        if (wantsShot && !IsReloading && Time.time >= nextShotAt && (bot != null || GunPicker.ClosedFrame != Time.frameCount))
         {
             if (Ammo > 0) Shoot();
             else StartReload();
@@ -187,19 +192,32 @@ public class PlayerGun : MonoBehaviourPun
 
     private void LateUpdate()
     {
-        if (photonView.IsMine) UpdateFirstPerson();
-        else UpdateThirdPerson();
+        if (photonView.IsMine && !player.IsBot) UpdateFirstPerson();
+        else UpdateThirdPerson();   // Others' copies, and the host's bots
     }
+
+    /// <summary>Where shots leave from: the local person's camera, or a bot's own view.</summary>
+    public Transform ViewTransform
+    {
+        get
+        {
+            if (!player.IsBot) return PlayerCam.Local != null ? PlayerCam.Local.Camera.transform : transform;
+            if (botView == null) { var pc = GetComponentInChildren<PlayerCam>(true); botView = pc != null && pc.Camera != null ? pc.Camera.transform : transform; }
+            return botView;
+        }
+    }
+    private Transform botView;
 
     private bool CanShoot
     {
         get
         {
             var manager = GameModeManager.Instance;
-            return manager != null && manager.Mode != null && manager.Mode.CanShoot(manager.Phase) && !manager.Clock.IsExpired
-                && !PauseMenuManager.IsPaused && !GunPicker.IsOpen && !Killcam.IsPlaying
+            bool live = manager != null && manager.Mode != null && manager.Mode.CanShoot(manager.Phase) && !manager.Clock.IsExpired
                 && !player.IsHeld && !player.MovementLocked
-                && !player.Abilities.IsAwaitingAction && Time.time >= holdFireUntil
+                && !player.Abilities.IsAwaitingAction && Time.time >= holdFireUntil;
+            if (player.IsBot) return live;   // The menus and the view below are the person's at this screen
+            return live && !PauseMenuManager.IsPaused && !GunPicker.IsOpen && !Killcam.IsPlaying
                 && PlayerCam.Local != null && !PlayerCam.Local.HasViewOverride;
         }
     }
@@ -232,14 +250,14 @@ public class PlayerGun : MonoBehaviourPun
         reloadPending = true;
         reloadCue = 0;
         if (player.Animation != null) player.Animation.PlayReload(Current.ReloadTime);
-        if (GunAudio.For(Current.Id) is not { HasReload: true }) Sfx.Here(SfxKind.Reload, 0.6f);
+        if (GunAudio.For(Current.Id) is not { HasReload: true }) { if (player.IsBot) Sfx.At(SfxKind.Reload, transform.position + Vector3.up, 0.6f, 20f); else Sfx.Here(SfxKind.Reload, 0.6f); }
         photonView.RPC(nameof(RPC_Reload), RpcTarget.Others);
     }
 
     [PunRPC]
     private void RPC_Reload()
     {
-        var gun = GunCatalog.Find(NetProps.Of(photonView.Owner, PlayerKeys.Gun, ""));
+        var gun = GunCatalog.Find(NetProps.Of(player.Owner, PlayerKeys.Gun, ""));
         if (gun != null) reloadEndsAt = Time.time + gun.ReloadTime;
         reloadCue = 0;
         if (gun != null && player.Animation != null) player.Animation.PlayReload(gun.ReloadTime);
@@ -263,7 +281,7 @@ public class PlayerGun : MonoBehaviourPun
         nextShotAt = Mathf.Max(nextShotAt + interval, Time.time + interval - Time.deltaTime);
         lastShotAt = Time.time;
 
-        Transform view   = PlayerCam.Local.Camera.transform;
+        Transform view   = ViewTransform;
         // Spray (Justin, Nov 14: "the first couple of bullets fairly accurate, the spray wide and unpredictable"): the
         // first SprayGrace shots of a spray add no bloom; after that every shot adds the gun's bloom × SprayGrowth up to
         // its cap × SprayCap (× the mode's own scales), and the bloomed part lands round a wandering aim point and
@@ -286,7 +304,7 @@ public class PlayerGun : MonoBehaviourPun
         pending.Clear();
         bool anyHit = false, anyHead = false;
         Vector3 firstEnd = view.position + view.forward * gun.Range;
-        Vector3 muzzle   = Muzzle(true).position;
+        Vector3 muzzle   = Muzzle(!player.IsBot).position;
 
         for (int p = 0; p < Mathf.Max(1, gun.Pellets); p++)
         {
@@ -336,26 +354,27 @@ public class PlayerGun : MonoBehaviourPun
             {
                 if (other == null || other == player || pending.ContainsKey(other) || !CanHurt(other)) continue;
                 if (Vector3.Distance(other.transform.position + Vector3.up, firstEnd) > 3.5f) continue;
-                other.Health.RequestDamage(25f * MatchRules.DamageScale, gun.Id, false, (other.transform.position - firstEnd).normalized);
+                other.Health.RequestDamage(25f * MatchRules.DamageScale, gun.Id, false, (other.transform.position - firstEnd).normalized, player.ActorNumber);
             }
         }
 
         foreach (var pair in pending)
         {
             Vector3 shotDir = (pair.Value.point - view.position).normalized;
-            pair.Key.Health.RequestDamage(pair.Value.damage, gun.Id, pair.Value.head, shotDir);
-            DamageNumber.Show(pair.Value.point, pair.Value.damage, pair.Value.head);
+            pair.Key.Health.RequestDamage(pair.Value.damage, gun.Id, pair.Value.head, shotDir, player.ActorNumber);
+            if (!player.IsBot) DamageNumber.Show(pair.Value.point, pair.Value.damage, pair.Value.head);
         }
 
         GunFx.Flash(muzzle);
-        ShotSound(gun, muzzle, local: true);
+        ShotSound(gun, muzzle, local: !player.IsBot);
         var model = ViewModel(gun.Id);
         if (model != null) model.Kick();
-        PlayerCam.Local.AddRecoil(gun.Recoil);
+        if (player.IsBot) { if (player.Input?.Bot != null) player.Input.Bot.Pitch -= gun.Recoil; }   // Its view kicks up too
+        else PlayerCam.Local.AddRecoil(gun.Recoil);
         if (Killcam.Instance != null) Killcam.Instance.RecordShot(player.ActorNumber, firstEnd);
         Highlights.RecordShot(player.ActorNumber, firstEnd);
         photonView.RPC(nameof(RPC_ShotFx), RpcTarget.Others, firstEnd, gun.Pellets);
-        if (anyHit) LocalHit?.Invoke(anyHead);
+        if (anyHit && !player.IsBot) LocalHit?.Invoke(anyHead);
         if (emotes != null || TryGetComponent(out emotes)) emotes.Interrupt(); // Shooting ends an emote
         Fired?.Invoke();
         if (player != null) player.EndSpawnProtectionNow(); // Attacking ends spawn protection
@@ -372,7 +391,7 @@ public class PlayerGun : MonoBehaviourPun
         var gun = Current;
         nextShotAt = Time.time + gun.FireInterval;
         lastShotAt = Time.time;
-        Transform view = PlayerCam.Local.Camera.transform;
+        Transform view = ViewTransform;
         Player best = null;
         float bestDistance = float.MaxValue;
         Vector3 bestPoint = view.position;
@@ -404,7 +423,8 @@ public class PlayerGun : MonoBehaviourPun
         var model = ViewModel(gun.Id);
         if (model != null) model.Slash();
         if (player.Animation != null) player.Animation.PlayKnifeSwing();
-        Sfx.Here(SfxKind.Whoosh, 0.5f, 1.4f);
+        if (player.IsBot) Sfx.At(SfxKind.Whoosh, transform.position + Vector3.up, 0.7f, 25f, 1.4f);
+        else Sfx.Here(SfxKind.Whoosh, 0.5f, 1.4f);
         photonView.RPC(nameof(RPC_SwingFx), RpcTarget.Others);
         if (emotes != null || TryGetComponent(out emotes)) emotes.Interrupt();
         Fired?.Invoke();
@@ -428,10 +448,10 @@ public class PlayerGun : MonoBehaviourPun
         }
         bool behind = Vector3.Dot(Vector3.ProjectOnPlane(best.transform.forward, Vector3.up).normalized, flat) > 0.5f;
         float damage = (behind ? gun.BackstabDamage : gun.Damage) * MatchRules.DamageScale * DamageMultiplier;
-        best.Health.RequestDamage(damage, gun.Id, false, flat);
-        DamageNumber.Show(bestPoint, damage, behind);
+        best.Health.RequestDamage(damage, gun.Id, false, flat, player.ActorNumber);
+        if (!player.IsBot) DamageNumber.Show(bestPoint, damage, behind);
         Fx.Impact(bestPoint, view.position, true);
-        LocalHit?.Invoke(behind);
+        if (!player.IsBot) LocalHit?.Invoke(behind);
     }
 
     [PunRPC]
@@ -674,7 +694,7 @@ public class PlayerGun : MonoBehaviourPun
     private void RPC_Boom(Vector3 at)
     {
         Fx.Explosion(at, 2.5f);
-        WorldFx.Explode(at, 3.5f, 14f, default, 1f, sourceActor: photonView.OwnerActorNr);
+        WorldFx.Explode(at, 3.5f, 14f, default, 1f, sourceActor: player.ActorNumber);
     }
 
     // Ghosts have no hitbox; the mode decides friendly fire

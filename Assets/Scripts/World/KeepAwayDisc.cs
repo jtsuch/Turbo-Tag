@@ -457,7 +457,7 @@ public class KeepAwayDisc : MonoBehaviourPun
         holderSince = PhotonNetwork.Time;
         trackedHolder = -1;
         body.isKinematic = true;
-        var who = PhotonNetwork.CurrentRoom.GetPlayer(actor);
+        var who = Participants.Find(actor);
         if (who != null) MatchStats.Add(who, steal ? PlayerKeys.StatSteals : PlayerKeys.StatCatches);
         photonView.RPC(nameof(RPC_Fx), RpcTarget.All, steal ? (byte)1 : (byte)0, Centre);
     }

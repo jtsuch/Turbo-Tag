@@ -40,7 +40,7 @@ public class KeepAwayMode : TeamMode
     {
         var disc = KeepAwayDisc.Instance;
         int holder = disc != null ? disc.Holder : -1;
-        var holderPlayer = holder >= 0 ? PhotonNetwork.CurrentRoom.GetPlayer(holder) : null;
+        var holderPlayer = holder >= 0 ? Participants.Find(holder) : null;
 
         if (holderPlayer != null && PlayerRoles.IsTeam(PlayerRoles.Get(holderPlayer)))
         {
@@ -57,7 +57,7 @@ public class KeepAwayMode : TeamMode
         nextFlush = Time.time + FlushEvery;
         if (pendingHolder >= 0 && pending > 0f)
         {
-            var p = PhotonNetwork.CurrentRoom.GetPlayer(pendingHolder);
+            var p = Participants.Find(pendingHolder);
             if (p != null) Add(p, PlayerKeys.Score, pending);
         }
         pending = 0f;

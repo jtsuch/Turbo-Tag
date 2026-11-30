@@ -79,7 +79,7 @@ public abstract class TeamMode : GameMode
 
     private static void AssignTeams()
     {
-        var players = new List<PhotonPlayer>(PhotonNetwork.PlayerList);
+        var players = new List<PhotonPlayer>(Participants.All);
         for (int i = players.Count - 1; i > 0; i--)
         {
             int j = Random.Range(0, i + 1);
@@ -93,7 +93,7 @@ public abstract class TeamMode : GameMode
     // Anyone without a team (joined mid-match) goes to the smaller one
     private static void PlaceNewcomers()
     {
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             if (PlayerRoles.IsTeam(PlayerRoles.Get(p))) continue;
             int red = PlayerRoles.Count(PlayerRole.TeamRed), blue = PlayerRoles.Count(PlayerRole.TeamBlue);
@@ -129,7 +129,7 @@ public abstract class TeamMode : GameMode
     protected float LiveTeamScore(PlayerRole team)
     {
         float total = 0f;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (PlayerRoles.Get(p) == team) total += Manager != null ? Scores.GetLive(p) : NetProps.Of(p, PlayerKeys.Score, 0f);
         return total;
     }
@@ -146,7 +146,7 @@ public abstract class TeamMode : GameMode
     public override void OnPhaseChanged(MatchPhase phase)
     {
         if (phase == MatchPhase.Countdown && Spawner.Instance != null)
-            Spawner.Instance.RespawnLocalPlayer();
+            Spawner.Instance.RespawnOwnPlayers();
     }
 
     public override bool CanMove(PlayerRole role, MatchPhase phase) => phase != MatchPhase.Countdown;

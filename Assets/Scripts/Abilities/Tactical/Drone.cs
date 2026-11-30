@@ -17,7 +17,7 @@ public class Drone : QuickAbility
 
     protected override void Activate()
     {
-        var cam = PlayerCam.Local != null ? PlayerCam.Local.Camera.transform : transform;
+        var cam = View;
         FromLeftHand(cam, 1.2f, out Vector3 start, out Vector3 dir);   // Let go from the left flipper
         PhotonNetwork.Instantiate(ResourcePath, start, Quaternion.LookRotation(dir), 0,
             SpawnData.Create(dir * flightSpeed, UpgradePower, Owner.photonView.ViewID));   // S&D: the scan radius ×

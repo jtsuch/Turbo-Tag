@@ -54,6 +54,7 @@ public static class EditorJobQueue
         ["SetupTacticalAbilities"] = TacticalAbilitySetup.Run,
         ["SetupNewAbilities"] = NewAbilitySetup.Run,
         ["SetupFirstPersonArms"] = FirstPersonArmsSetup.Run,
+        ["BuildBotNav"] = BotNavBuilder.BuildAll,
         ["BuildMapThumbnails"] = MapThumbnails.Build,
         ["BuildWindows"] = BuildTools.BuildWindows,
         ["BuildCosmetics"] = CosmeticPrefabBuilder.Build,

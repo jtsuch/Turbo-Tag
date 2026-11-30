@@ -56,9 +56,10 @@ public class FirstPersonArms : MonoBehaviour
 
     public static FirstPersonArms For(Player player)
     {
+        if (player != null && player.IsBot) return null;   // Bots have no view of their own
         if (local != null) return local;
         var cam = PlayerCam.Local != null ? PlayerCam.Local.Camera : null;
-        if (player == null || !player.IsLocal || cam == null) return null;
+        if (player == null || !player.IsLocal || player.IsBot || cam == null) return null;
         local = cam.gameObject.AddComponent<FirstPersonArms>();
         local.player = player;
         local.mainCam = cam;

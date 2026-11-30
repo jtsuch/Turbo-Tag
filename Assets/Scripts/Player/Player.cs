@@ -61,9 +61,17 @@ public class Player : MonoBehaviourPun, IPunObservable
     public Vector3 Velocity => NetSync != null ? NetSync.Velocity : Body.linearVelocity;
 
     // ─── Identity ─────────────────────────────────────────────────────────────
-    public PhotonPlayer Owner       => photonView.Owner;
-    public int          ActorNumber => Owner != null ? Owner.ActorNumber : -1;
+    /// <summary>The player this penguin is: its connected owner, or for a bot the bot (the host runs it).</summary>
+    public PhotonPlayer Owner       => IsBot ? (PhotonPlayer)BotRoster.Find(BotActor) : photonView.Owner;
+    public int          ActorNumber => IsBot ? BotActor : (photonView.Owner != null ? photonView.Owner.ActorNumber : -1);
+    /// <summary>Simulated on this client: the local person's penguin, or (on the host) a bot's.</summary>
     public bool         IsLocal     => photonView.IsMine;
+    /// <summary>A bot (run by the host; see <see cref="BotBrain"/>).</summary>
+    public bool         IsBot       { get; private set; }
+    /// <summary>The bot's actor number (0 for people).</summary>
+    public int          BotActor    { get; private set; }
+    /// <summary>The penguin of the person at this screen (not a bot the host runs).</summary>
+    public bool         IsHuman     => IsLocal && !IsBot;
     public string       DisplayName => string.IsNullOrEmpty(Owner?.NickName) ? $"Player {ActorNumber}" : Owner.NickName;
     public PlayerRole   Role        => PlayerRoles.Get(Owner);
     public bool         IsHunter    => Role == PlayerRole.Hunter;
@@ -318,7 +326,7 @@ public class Player : MonoBehaviourPun, IPunObservable
     {
         if (actor <= 0 || actor == ActorNumber) return false;
         var mode = GameModeManager.Instance != null ? GameModeManager.Instance.Mode : null;
-        var other = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
+        var other = Participants.Find(actor);
         return mode != null && other != null && mode.SameTeam(PlayerRoles.Get(other), Role);
     }
 
@@ -484,6 +492,7 @@ public class Player : MonoBehaviourPun, IPunObservable
 
     private void Awake()
     {
+        if (BotIdentity.TryGet(photonView, out int botActor)) { IsBot = true; BotActor = botActor; }
         Movement  = GetComponent<PlayerMovement>();
         Input     = GetComponent<InputHandler>();
         Abilities = GetComponent<AbilityHandler>();
@@ -528,7 +537,8 @@ public class Player : MonoBehaviourPun, IPunObservable
         }
 
         all.Add(this);
-        if (IsLocal)
+        if (IsBot && IsLocal && !TryGetComponent(out BotBrain _)) gameObject.AddComponent<BotBrain>();   // The host drives it
+        if (IsLocal && !IsBot)
         {
             if (_local != null && _local != this)
                 Debug.LogWarning("[Player] A second local player was spawned; replacing the previous one.");
@@ -548,7 +558,7 @@ public class Player : MonoBehaviourPun, IPunObservable
         var mode = GameModeManager.Instance != null ? GameModeManager.Instance.Mode : null;
         if (mode != null && mode.AbilitiesStartOff) AdminAbilitiesOff = true;
         ProtectSpawn();
-        LocalPlayerSpawned?.Invoke(this);
+        if (!IsBot) LocalPlayerSpawned?.Invoke(this);
     }
 
     private void OnDestroy()
@@ -817,7 +827,7 @@ public class Player : MonoBehaviourPun, IPunObservable
         while (Time.time < until && !respawnWaitEnded) yield return null;
         while (ModeKeepsDead) yield return null; // Search & Destroy: out until the next round
 
-        if (Spawner.Instance != null) Spawner.Instance.RespawnLocalPlayer();
+        if (Spawner.Instance != null) Spawner.Instance.RespawnPlayer(this);
         IsCaught = false;
         Respawned?.Invoke();
         Fx.Respawn(transform.position);

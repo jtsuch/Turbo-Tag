@@ -37,11 +37,15 @@ public class InputHandler : MonoBehaviourPun
         abilities = GetComponent<AbilityHandler>();
     }
 
+    /// <summary>A bot's controls (set by its BotBrain on the host); null for people.</summary>
+    public BotControls Bot { get; set; }
+
     private void Update()
     {
         if (!photonView.IsMine) return;
 
         ClearFrameInput();
+        if (Bot != null) { UpdateBot(); return; }
 
         // Escape while typing in the admin console closes the console, not opens the pause menu
         bool consoleHasEscape = AdminConsole.IsOpen || AdminConsole.ClosedFrame == Time.frameCount;
@@ -82,6 +86,44 @@ public class InputHandler : MonoBehaviourPun
         CrouchHeld    = Held(InputAction.Crouch);
         PronePressed  = Pressed(InputAction.Prone);
         GrabPressed   = Pressed(InputAction.Grab);
+    }
+
+    // ─── Bots ─────────────────────────────────────────────────────────────────
+
+    private void UpdateBot()
+    {
+        Bot.Step();
+        if (player.CanMove)
+        {
+            Vector2 keys = Bot.Move;
+            if (MoveRemap != null) keys = MoveRemap(keys);
+            MoveInput     = Vector2.ClampMagnitude(keys, 1f) * player.Modifiers.Get(Stat.ControlDirection);
+            JumpPressed   = Bot.JumpDown;
+            JumpHeld      = Bot.Jump;
+            SprintHeld    = Bot.Sprint;
+            CrouchPressed = Bot.CrouchDown;
+            CrouchHeld    = Bot.Crouch;
+            PronePressed  = Bot.ProneDown;
+            GrabPressed   = Bot.GrabDown;
+        }
+
+        if (!player.CanUseAbilities)
+        {
+            if (!abilitiesBlocked) abilities.CancelAll();
+            abilitiesBlocked = true;
+            return;
+        }
+        abilitiesBlocked = false;
+        if (Bot.ActionDown) abilities.ConfirmDown();
+        if (Bot.ActionUp)   abilities.ConfirmUp();
+        for (int i = 0; i < Slots.Length; i++)
+        {
+            var ability = abilities.GetEquipped(Slots[i]);
+            if (ability == null) continue;
+            if      (Bot.SlotDown[i]) abilities.Use(ability, AbilityInputEvent.Down);
+            else if (Bot.SlotUp[i])   abilities.Use(ability, AbilityInputEvent.Up);
+            else if (Bot.Slot[i])     abilities.Use(ability, AbilityInputEvent.Held);
+        }
     }
 
     // ─── Abilities ────────────────────────────────────────────────────────────

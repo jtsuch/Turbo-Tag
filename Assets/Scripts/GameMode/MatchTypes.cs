@@ -53,7 +53,7 @@ public static class PlayerRoles
     }
 
     public static PlayerRole Get(int actorNumber) =>
-        Get(PhotonNetwork.CurrentRoom?.GetPlayer(actorNumber));
+        Get(Participants.Find(actorNumber));
 
     /// <summary>Master client only. Reads return the new role at once on the master.</summary>
     public static void Set(PhotonPlayer player, PlayerRole role)
@@ -69,7 +69,7 @@ public static class PlayerRoles
     public static List<PhotonPlayer> With(PlayerRole role)
     {
         var result = new List<PhotonPlayer>();
-        foreach (var player in PhotonNetwork.PlayerList)
+        foreach (var player in Participants.All)
             if (Get(player) == role) result.Add(player);
         return result;
     }
@@ -94,7 +94,7 @@ public static class PlayerRoles
     public static int Count(PlayerRole role)
     {
         int count = 0;
-        foreach (var player in PhotonNetwork.PlayerList)
+        foreach (var player in Participants.All)
             if (Get(player) == role) count++;
         return count;
     }

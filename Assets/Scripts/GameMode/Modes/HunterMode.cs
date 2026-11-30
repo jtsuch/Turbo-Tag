@@ -72,7 +72,7 @@ public class HunterMode : GameMode
     {
         // Someone who joins once the hunt is on comes in as a ghost (no free hider, no second hunter)
         if (Phase == MatchPhase.Hiding || Phase == MatchPhase.Active)
-            foreach (var p in PhotonNetwork.PlayerList)
+            foreach (var p in Participants.All)
                 if (PlayerRoles.Get(p) == PlayerRole.None && ghosted.Add(p.ActorNumber))
                     PlayerRoles.Set(p, PlayerRole.Ghost);
 
@@ -87,7 +87,7 @@ public class HunterMode : GameMode
                 break;
 
             case MatchPhase.Active:
-                if (PhotonNetwork.PlayerList.Length >= 2 && LivingHiders().Count == 0) EndMatch(HunterTeam);
+                if (Participants.All.Length >= 2 && LivingHiders().Count == 0) EndMatch(HunterTeam);
                 else if (Clock.IsExpired) EndMatch(HiderTeam); // Someone made it
                 break;
 
@@ -102,13 +102,21 @@ public class HunterMode : GameMode
 
     private static void AssignRoles()
     {
-        var players = new List<PhotonPlayer>(PhotonNetwork.PlayerList);
+        var players = new List<PhotonPlayer>(Participants.All);
         for (int i = players.Count - 1; i > 0; i--)
         {
             int j = Random.Range(0, i + 1);
             (players[i], players[j]) = (players[j], players[i]);
         }
-        int hunters = Mathf.Clamp(MatchRules.HunterCount, 1, Mathf.Max(0, players.Count - 1)); // Solo: a hider
+        // Bots not allowed to hunt: the people come first
+        if (!MatchRules.BotsTakeRoles)
+        {
+            var first = Participants.Eligible(players);
+            players.RemoveAll(p => first.Contains(p));
+            first.AddRange(players);
+            players = first;
+        }
+        int hunters = Mathf.Clamp(MatchRules.HunterCount, 1, Mathf.Max(0, Mathf.Min(players.Count - 1, Participants.Eligible(players).Count))); // Solo: a hider
         for (int i = 0; i < players.Count; i++)
             PlayerRoles.Set(players[i], i < hunters ? PlayerRole.Hunter : PlayerRole.Hider);
     }
@@ -160,7 +168,7 @@ public class HunterMode : GameMode
     public override void OnPhaseChanged(MatchPhase phase)
     {
         if (phase == MatchPhase.Countdown && Spawner.Instance != null)
-            Spawner.Instance.RespawnLocalPlayer();
+            Spawner.Instance.RespawnOwnPlayers();
     }
 
     public override bool UsesHunterRoom => true;

@@ -26,8 +26,10 @@ public class PlayerInitializer : MonoBehaviour
 
     private void Awake()
     {
-        if (GetComponent<PhotonView>().IsMine) SetupFirstPerson();
-        else                                   SetupRemote();
+        var view = GetComponent<PhotonView>();
+        if (BotIdentity.IsBot(view)) SetupBot(view.IsMine);
+        else if (view.IsMine) SetupFirstPerson();
+        else                  SetupRemote();
     }
 
     // The owner's own body renderers (hidden from them; shown while watching from somewhere else)
@@ -70,6 +72,18 @@ public class PlayerInitializer : MonoBehaviour
             if (renderer != null) renderer.enabled = visible;
         // And its look: cosmetics and the crown are otherwise only worn on other screens
         if (TryGetComponent(out PlayerAppearance look)) look.ShowOwnLook = visible;
+    }
+
+    // A bot: seen like anyone else's penguin. On the host (which runs it) its camera stays as the view its brain turns
+    // (abilities aim from it) but never renders; the first-person view model under it is hidden
+    private void SetupBot(bool simulated)
+    {
+        if (!simulated) { SetupRemote(); return; }
+        var view = enemyCamera != null ? enemyCamera : GetComponentInChildren<Camera>(true)?.gameObject;
+        if (view == null) return;
+        foreach (var c in view.GetComponentsInChildren<Camera>(true)) c.enabled = false;
+        foreach (var l in view.GetComponentsInChildren<AudioListener>(true)) l.enabled = false;
+        foreach (var r in view.GetComponentsInChildren<Renderer>(true)) if (!(r is LineRenderer)) r.enabled = false;
     }
 
     private void SetupRemote()

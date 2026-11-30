@@ -25,7 +25,17 @@ public class ZipLine : MonoBehaviour
     private Rigidbody body;
     private float along, length, hang;
 
-    private Vector3 Direction => (to - from).normalized;
+    public Vector3 Direction => (to - from).normalized;
+    public float Speed => speed;
+    public float Length => Vector3.Distance(from, to);
+    public Vector3 PointAt(float along) => from + Direction * along;
+
+    /// <summary>How far <paramref name="head"/> is from the cable, and how far along it the nearest point is (bots).</summary>
+    public float DistanceFromCable(Vector3 head, out float along)
+    {
+        along = Mathf.Clamp(Vector3.Dot(head - from, Direction), 0f, Length);
+        return Vector3.Distance(PointAt(along), head);
+    }
 
     private void Update()
     {

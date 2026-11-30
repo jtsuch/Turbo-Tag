@@ -63,6 +63,27 @@ public static class NetProps
     public static void SetPlayer(PhotonPlayer player, string key, object value)
     {
         if (player == null || !PhotonNetwork.IsMasterClient) return;
+        if (player is BotPlayer) { BotRoster.Set(player.ActorNumber, key, value); return; }
         player.SetCustomProperties(new Hashtable { [key] = value });
+    }
+
+    /// <summary>Master: writes several of another player's (or a bot's) properties.</summary>
+    public static void SetPlayer(PhotonPlayer player, Hashtable props)
+    {
+        if (player == null || !PhotonNetwork.IsMasterClient || props == null) return;
+        if (player is BotPlayer) { BotRoster.Set(player.ActorNumber, props); return; }
+        player.SetCustomProperties(props);
+    }
+
+    /// <summary>
+    /// A player's own write, from code running on the client that simulates them: the local person's own properties,
+    /// or (on the master) a bot's. Use where per-player code wrote <see cref="SetLocal"/>, so bots keep their own stats.
+    /// </summary>
+    public static void SetOwn(PhotonPlayer who, string key, object value) => SetOwn(who, new Hashtable { [key] = value });
+
+    public static void SetOwn(PhotonPlayer who, Hashtable props)
+    {
+        if (who is BotPlayer) { if (PhotonNetwork.IsMasterClient) BotRoster.Set(who.ActorNumber, props); return; }
+        if (who == null || who.IsLocal) SetLocal(props);
     }
 }

@@ -23,7 +23,7 @@ public class SwapEffect : PlayerEffect
         Vector3 mine = player.transform.position, theirs = other.transform.position;
         DonutManager.Instance.SendSwap(other, mine);
         player.Teleport(theirs, other.transform.rotation);
-        if (PlayerCam.Local != null) PlayerCam.Local.SnapTo(other.transform.eulerAngles.y);
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.SnapTo(other.transform.eulerAngles.y);
         Fx.Respawn(theirs);
     }
 

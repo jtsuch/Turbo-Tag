@@ -15,8 +15,8 @@ public class DeathZone : MonoBehaviour
 
     private static void Touch(Collider other)
     {
-        var local = Player.Local;
-        if (local == null || local.IsCaught || other.attachedRigidbody != local.Body) return;
-        if (Spawner.Instance != null) Spawner.Instance.LocalPlayerFell();
+        var who = other.attachedRigidbody != null ? other.attachedRigidbody.GetComponent<Player>() : null;
+        if (who == null || !who.IsLocal || who.IsCaught) return;   // The local player, or one of the host's bots
+        if (Spawner.Instance != null) Spawner.Instance.PlayerFell(who);
     }
 }

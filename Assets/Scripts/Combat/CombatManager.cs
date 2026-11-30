@@ -163,31 +163,50 @@ public class CombatManager : MonoBehaviourPun
     /// Local player: fell off the map. Within <see cref="KnockOffWindow"/> s of a push from someone the mode lets
     /// hurt us, it's their kill (a knock-off, no fall penalty); otherwise a self destruction.
     /// </summary>
-    public void ReportFall()
+    public void ReportFall() => ReportFall(Player.Local);
+
+    /// <summary>A penguin this client runs fell off the map (the local player, or one of the host's bots).</summary>
+    public void ReportFall(Player who)
     {
-        var local = Player.Local;
         var mode  = GameModeManager.Instance != null ? GameModeManager.Instance.Mode : null;
-        if (local != null && local.TryGetPusher(KnockOffWindow, out int by, out string cause))
+        if (who != null && who.TryGetPusher(KnockOffWindow, out int by, out string cause))
         {
-            var pusher = PhotonNetwork.CurrentRoom?.GetPlayer(by);
-            if (pusher != null && (mode == null || mode.CanDamage(PlayerRoles.Get(pusher), local.Role)))
+            var pusher = Participants.Find(by);
+            if (pusher != null && (mode == null || mode.CanDamage(PlayerRoles.Get(pusher), who.Role)))
             {
-                ReportLocalDeath(by, KillInfo.KnockPrefix + cause, false);
+                ReportDeath(who, by, KillInfo.KnockPrefix + cause, false);
                 return;
             }
         }
-        ReportLocalDeath(-1, "", false);
+        ReportDeath(who, -1, "", false);
     }
 
     /// <summary>Local player died (<paramref name="killerActor"/> -1 for a fall). Sent once per life.</summary>
-    public void ReportLocalDeath(int killerActor, string weapon, bool headshot, int[] assists = null)
+    public void ReportLocalDeath(int killerActor, string weapon, bool headshot, int[] assists = null) =>
+        ReportDeath(Player.Local, killerActor, weapon, headshot, assists);
+
+    // The host's bots: who has reported this life's death (cleared on their respawn)
+    private readonly HashSet<int> botDeaths = new();
+
+    /// <summary>Host: a bot is back (its next death counts).</summary>
+    public void BotRespawned(int actor) => botDeaths.Remove(actor);
+
+    /// <summary>A penguin this client runs died (<paramref name="killerActor"/> -1 for a fall). Sent once per life.</summary>
+    public void ReportDeath(Player who, int killerActor, string weapon, bool headshot, int[] assists = null)
     {
-        var local = Player.Local;
-        if (deathReported || local == null || local.IsCaught) return;
+        if (who == null || who.IsCaught || !who.IsLocal) return;
+        if (who.IsBot)
+        {
+            if (!botDeaths.Add(who.ActorNumber)) return;
+            photonView.RPC(nameof(RPC_ReportDeath), RpcTarget.MasterClient, killerActor, weapon ?? "", headshot,
+                assists ?? System.Array.Empty<int>(), who.transform.position, who.ActorNumber);
+            return;
+        }
+        if (deathReported) return;
         deathReported = true;
         deathReportedAt = Time.time;
         lastReport = (killerActor, weapon ?? "", headshot, assists ?? System.Array.Empty<int>());
-        photonView.RPC(nameof(RPC_ReportDeath), RpcTarget.MasterClient, killerActor, weapon ?? "", headshot, lastReport.assists, local.transform.position);
+        photonView.RPC(nameof(RPC_ReportDeath), RpcTarget.MasterClient, killerActor, weapon ?? "", headshot, lastReport.assists, who.transform.position, who.ActorNumber);
     }
 
     // ─── Damage dealt: the victim's client batches what it took per attacker and sends it to the master ───
@@ -221,7 +240,7 @@ public class CombatManager : MonoBehaviourPun
         if (!PhotonNetwork.IsMasterClient || actors == null || amounts == null) return;
         for (int i = 0; i < actors.Length && i < amounts.Length; i++)
         {
-            var p = PhotonNetwork.CurrentRoom?.GetPlayer(actors[i]);
+            var p = Participants.Find(actors[i]);
             if (p != null) Tally(p, PlayerKeys.StatDamage, amounts[i]);
         }
     }
@@ -247,7 +266,7 @@ public class CombatManager : MonoBehaviourPun
         var local = Player.Local;
         if (!deathReported || local == null || local.IsCaught || Time.time - deathReportedAt < 3f) return;
         deathReportedAt = Time.time;
-        photonView.RPC(nameof(RPC_ReportDeath), RpcTarget.MasterClient, lastReport.killer, lastReport.weapon, lastReport.headshot, lastReport.assists, local.transform.position);
+        photonView.RPC(nameof(RPC_ReportDeath), RpcTarget.MasterClient, lastReport.killer, lastReport.weapon, lastReport.headshot, lastReport.assists, local.transform.position, local.ActorNumber);
     }
 
     // A new host doesn't know the old host's health packs: it takes over every pack still on the ground
@@ -267,17 +286,20 @@ public class CombatManager : MonoBehaviourPun
     }
 
     [PunRPC]
-    private void RPC_ReportDeath(int killerActor, string weapon, bool headshot, int[] assists, Vector3 position, PhotonMessageInfo info)
+    private void RPC_ReportDeath(int killerActor, string weapon, bool headshot, int[] assists, Vector3 position, int victimActor, PhotonMessageInfo info)
     {
         var manager = GameModeManager.Instance;
         if (!PhotonNetwork.IsMasterClient || manager == null || manager.Mode == null) return;
 
-        PhotonPlayer victim = info.Sender;
+        // A bot's death is reported by the host, who runs it
+        PhotonPlayer victim = BotRoster.IsBotActor(victimActor)
+            ? (info.Sender != null && info.Sender.IsMasterClient ? Participants.Find(victimActor) : null)
+            : info.Sender;
         if (victim == null) return;
         if (lastDeath.TryGetValue(victim.ActorNumber, out float at) && Time.time - at < DeathDedupe) return;
         lastDeath[victim.ActorNumber] = Time.time;
 
-        PhotonPlayer killer = killerActor >= 0 ? PhotonNetwork.CurrentRoom.GetPlayer(killerActor) : null;
+        PhotonPlayer killer = killerActor >= 0 ? Participants.Find(killerActor) : null;
         // Shot by someone who has since left: still a death, but not a self destruction (no fall penalty)
         bool killerLeft   = killerActor >= 0 && killer == null;
         if (killerLeft) killer = victim;
@@ -292,7 +314,7 @@ public class CombatManager : MonoBehaviourPun
         if (live && assists != null)
             foreach (int actor in assists)
             {
-                var helper = PhotonNetwork.CurrentRoom.GetPlayer(actor);
+                var helper = Participants.Find(actor);
                 if (helper != null && helper != victim && helper != killer) Tally(helper, PlayerKeys.StatAssists, 1f);
             }
 
@@ -313,7 +335,7 @@ public class CombatManager : MonoBehaviourPun
         if (mine && !selfDestruct && MatchRules.Killcam && Killcam.Instance != null)
         {
             var room  = PhotonNetwork.CurrentRoom;
-            var who   = room?.GetPlayer(killer);
+            var who   = Participants.Find(killer);
             string by = who != null && !string.IsNullOrEmpty(who.NickName) ? who.NickName : $"Player {killer}";
             string gun = weapon.StartsWith(KillInfo.KnockPrefix)
                 ? "knocked off" + (weapon.Length > KillInfo.KnockPrefix.Length ? $" with {AbilityCatalog.DisplayName(weapon.Substring(KillInfo.KnockPrefix.Length))}" : "")

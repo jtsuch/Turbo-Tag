@@ -25,6 +25,9 @@ using UnityEngine.Rendering;
 [RequireComponent(typeof(Player))]
 public class PlayerAppearance : MonoBehaviourPun, IPunObservable
 {
+    // The person at this screen's own penguin (simulated here, not one of the host's bots)
+    private bool IsOwnView => photonView.IsMine && !BotIdentity.IsBot(photonView);
+
     [Header("Renderers")]
     [Tooltip("Body renderers. Leave empty to use the 'Jimmy' child's SkinnedMeshRenderer.")]
     [SerializeField] private Renderer[] bodyRenderers;
@@ -112,7 +115,7 @@ public class PlayerAppearance : MonoBehaviourPun, IPunObservable
 
     private void OnDestroy()
     {
-        if (photonView != null && photonView.IsMine) ScreenVignette.Set(0f, cloakVignette);
+        if (photonView != null && IsOwnView) ScreenVignette.Set(0f, cloakVignette);
         if (clearMaterials == null) return;
         foreach (var set in clearMaterials)
             if (set != null) foreach (var m in set) if (m != null) Destroy(m);
@@ -140,7 +143,7 @@ public class PlayerAppearance : MonoBehaviourPun, IPunObservable
         ghostAmount = Mathf.MoveTowards(ghostAmount, isGhost ? 1f : 0f, 2f * dt);
 
         // Your own body is hidden from you (PlayerInitializer); you get a screen-edge glow instead
-        if (photonView.IsMine)
+        if (IsOwnView)
         {
             if (ghostAmount > CloakAmount) ScreenVignette.Set(ghostAmount * 0.7f, ghostVignette);
             else ScreenVignette.Set(CloakAmount, cloakVignette);
@@ -212,13 +215,13 @@ public class PlayerAppearance : MonoBehaviourPun, IPunObservable
     // Reads the synced pick each frame (a dictionary lookup) and swaps the map when it changes
     private void UpdateSkin()
     {
-        string name = PenguinSkins.Of(photonView.Owner);
+        string name = PenguinSkins.Of(player.Owner);
         if (name == skinName) return;
         skinName = name;
         skinMap  = PenguinSkins.Texture(name);
 
         // Remote copies set the map every frame below; the owner's own (normally hidden) body gets it once here
-        if (!photonView.IsMine) return;
+        if (!IsOwnView) return;
         for (int i = 0; i < bodyRenderers.Length; i++)
         {
             if (bodyRenderers[i] == null || BodyMap(i) == null) continue;
@@ -289,7 +292,7 @@ public class PlayerAppearance : MonoBehaviourPun, IPunObservable
             var skin = GetComponentInChildren<SkinnedMeshRenderer>(true);
             wearer = new CosmeticWearer(transform, skin != null ? skin.gameObject.layer : gameObject.layer);
         }
-        foreach (var slot in Cosmetics.Slots) wearer.Wear(slot, Cosmetics.Of(photonView.Owner, slot));
+        foreach (var slot in Cosmetics.Slots) wearer.Wear(slot, Cosmetics.Of(player.Owner, slot));
         wearer.Update(player.TopY, player.Size, slot => plain && !(slot == CosmeticSlot.Head && crowned));
         wearer.SetAlpha(Mathf.Lerp(1f, cloakedAlpha, CloakAmount));
     }

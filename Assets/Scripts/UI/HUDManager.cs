@@ -729,7 +729,7 @@ public class HUDManager : MonoBehaviour
                 Sfx.Here(SfxKind.Horn, 0.6f, 0.8f);
                 break;
             case MatchPhase.MatchEnd:
-                var winner = PhotonNetwork.CurrentRoom?.GetPlayer(manager.WinnerActorNumber);
+                var winner = Participants.Find(manager.WinnerActorNumber);
                 ShowBanner(winner != null ? $"{winner.NickName} wins!" : "Match over!", 10f);
                 Sfx.Here(SfxKind.Fanfare, 0.8f);
                 break;

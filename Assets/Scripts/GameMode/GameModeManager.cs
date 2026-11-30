@@ -228,7 +228,7 @@ public class GameModeManager : MonoBehaviourPunCallbacks
     }
 
     private static bool AllPlayersSpawned() =>
-        PhotonNetwork.CurrentRoom != null && Player.All.Count >= PhotonNetwork.CurrentRoom.PlayerCount;
+        PhotonNetwork.CurrentRoom != null && Player.All.Count >= Participants.Count;
 
     // ─── Queries used by gameplay systems ─────────────────────────────────────
 
@@ -260,7 +260,7 @@ public class GameModeManager : MonoBehaviourPunCallbacks
         if (who == null || Phase == MatchPhase.Waiting || Phase == MatchPhase.Countdown) return false;
         float mine = Scores.GetLive(who);
         if (mine <= 0f) return false;
-        foreach (var other in PhotonNetwork.PlayerList)
+        foreach (var other in Participants.All)
             if (other != who && Scores.GetLive(other) >= mine) return false;
         return true;
     }
@@ -357,12 +357,12 @@ public class GameModeManager : MonoBehaviourPunCallbacks
 
         PlayerRoles.ClearPending();
         bool keepRoles = NetProps.Room(RoomKeys.RolesDealt, false); // Dealt in Pregame: StartMatch keeps them
-        foreach (var player in PhotonNetwork.PlayerList)
+        foreach (var player in Participants.All)
         {
             var props = new Hashtable { [PlayerKeys.Score] = 0f, [PlayerKeys.DangerPoints] = 0f, [PlayerKeys.MatchId] = matchId };
             if (!keepRoles) props[PlayerKeys.Role] = (int)PlayerRole.None;
             foreach (string stat in MatchStats.All) props[stat] = 0f;
-            player.SetCustomProperties(props);
+            NetProps.SetPlayer(player, props);   // Bots too
         }
     }
 
@@ -399,34 +399,40 @@ public class GameModeManager : MonoBehaviourPunCallbacks
     // ─── Client API ───────────────────────────────────────────────────────────
 
     /// <summary>Asks the master to validate a tag on <paramref name="target"/> by the local player.</summary>
-    public void RequestTag(Player target) =>
-        photonView.RPC(nameof(RPC_RequestTag), RpcTarget.MasterClient, target.ActorNumber);
+    public void RequestTag(Player tagger, Player target) =>
+        photonView.RPC(nameof(RPC_RequestTag), RpcTarget.MasterClient, target.ActorNumber, tagger.ActorNumber);
 
-    /// <summary>The local player fell off the map (non-gun modes): the mode may count it (Tag: a hider is caught).</summary>
-    public void ReportFall() => photonView.RPC(nameof(RPC_ReportFall), RpcTarget.MasterClient);
+    /// <summary>A penguin this client runs fell off the map (non-gun modes): the mode may count it (Tag: a hider is caught).</summary>
+    public void ReportFall(Player who) => photonView.RPC(nameof(RPC_ReportFall), RpcTarget.MasterClient, who != null ? who.ActorNumber : PhotonNetwork.LocalPlayer.ActorNumber);
+
+    // Who a request is from: the sender, or a bot when the host (who runs every bot) sends it for one
+    private static Photon.Realtime.Player Claimed(int actor, PhotonMessageInfo info) =>
+        BotRoster.IsBotActor(actor) ? (info.Sender != null && info.Sender.IsMasterClient ? Participants.Find(actor) : null) : info.Sender;
 
     // ─── RPCs ─────────────────────────────────────────────────────────────────
 
     [PunRPC]
-    private void RPC_ReportFall(PhotonMessageInfo info)
+    private void RPC_ReportFall(int actor, PhotonMessageInfo info)
     {
         if (!PhotonNetwork.IsMasterClient || Mode == null) return;
-        Mode.HandleFall(info.Sender);
+        var who = Claimed(actor, info);
+        if (who != null) Mode.HandleFall(who);
     }
 
     [PunRPC]
-    private void RPC_RequestTag(int targetActor, PhotonMessageInfo info)
+    private void RPC_RequestTag(int targetActor, int taggerActor, PhotonMessageInfo info)
     {
         if (!PhotonNetwork.IsMasterClient || Mode == null) return;
-        Mode.HandleTagRequest(info.Sender, PhotonNetwork.CurrentRoom.GetPlayer(targetActor));
+        var tagger = Claimed(taggerActor, info);
+        if (tagger != null) Mode.HandleTagRequest(tagger, Participants.Find(targetActor));
     }
 
     [PunRPC]
     private void RPC_PlayerTagged(int taggerActor, int targetActor)
     {
         var room   = PhotonNetwork.CurrentRoom;
-        var tagger = room?.GetPlayer(taggerActor);
-        var target = room?.GetPlayer(targetActor);
+        var tagger = Participants.Find(taggerActor);
+        var target = Participants.Find(targetActor);
 
         // Everyone leaves a ragdoll where the tagged player was; the tagged player then runs the caught flow
         var tagged = Player.Find(targetActor);
@@ -435,6 +441,9 @@ public class GameModeManager : MonoBehaviourPunCallbacks
             Fx.Tagged(tagged.transform.position, Mode != null && Mode.UsesGuns);
             tagged.LeaveCorpse();
         }
+
+        // A bot this client runs (the host's) goes through the same caught flow (respawn, the hunter's turn)
+        if (tagged != null && tagged.IsBot && tagged.IsLocal) tagged.OnTagged(tagger);
 
         if (targetActor == PhotonNetwork.LocalPlayer.ActorNumber && Player.Local != null)
         {

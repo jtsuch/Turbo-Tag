@@ -95,7 +95,7 @@ public class ScoreOverlay : MonoBehaviour
         if (font == null) font = UIKit.FontAsset(UIKit.Font.Bold);
         foreach (Transform child in table) Destroy(child.gameObject);
 
-        var players = new List<PhotonPlayer>(PhotonNetwork.PlayerList);
+        var players = new List<PhotonPlayer>(Participants.All);
         players.Sort(mode.CompareForScoreboard);
         var columns = new List<ScoreboardColumn>(mode.LiveScoreColumns);
         var teams = mode as TeamMode;

@@ -16,6 +16,9 @@ using Photon.Pun;
 [RequireComponent(typeof(PhotonView))]
 public class PlayerAudio : MonoBehaviour
 {
+    // The person at this screen's own penguin (simulated here, not one of the host's bots)
+    private bool IsOwnView => photonView.IsMine && !BotIdentity.IsBot(photonView);
+
     [Header("References")]
     [SerializeField] private Player player;
     [SerializeField] private PlayerMovement movement;
@@ -98,7 +101,7 @@ public class PlayerAudio : MonoBehaviour
 
     private void HandleFootsteps()
     {
-        bool mine = photonView.IsMine;
+        bool mine = IsOwnView;
         if (!mine && anim == null) anim = GetComponent<PlayerAnimatorController>();
         bool grounded = mine ? movement.OnGround : anim != null && anim.GroundedParam;
 
@@ -151,7 +154,7 @@ public class PlayerAudio : MonoBehaviour
     {
         if (anim == null) anim = GetComponent<PlayerAnimatorController>();
         bool gliding = anim != null && anim.IsGliding && !player.IsCaught;
-        bool mine = photonView.IsMine;
+        bool mine = IsOwnView;
         if (flapSource == null)
         {
             if (!gliding) return;
@@ -220,7 +223,7 @@ public class PlayerAudio : MonoBehaviour
     private float nextRush;
     private void HandleAirRush()
     {
-        if (photonView.IsMine || player.IsCaught || player.IsDownAfterTag || player.Role == PlayerRole.Ghost) return;
+        if (IsOwnView || player.IsCaught || player.IsDownAfterTag || player.Role == PlayerRole.Ghost) return;
         if (anim == null) anim = GetComponent<PlayerAnimatorController>();
         if (anim != null && anim.GroundedParam) return;
         float speed = player.Velocity.magnitude;

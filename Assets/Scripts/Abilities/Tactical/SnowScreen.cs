@@ -19,7 +19,7 @@ public class SnowScreen : ThrowAbility
     public override void HandleInput(AbilityInputEvent inputEvent)
     {
         if (inputEvent != AbilityInputEvent.Down || !IsReady) return;
-        var cam = PlayerCam.Local != null ? PlayerCam.Local.Camera.transform : transform;
+        var cam = View;
         PhotonNetwork.Instantiate(ResourcePath, cam.position + cam.forward * 1.5f, Quaternion.LookRotation(cam.forward), 0,
             SpawnData.Create(cam.forward * cloudSpeed, Owner.AbilityPower, Owner.photonView.ViewID));
         Sfx.Here(SfxKind.Blow, 0.6f, 1.3f);

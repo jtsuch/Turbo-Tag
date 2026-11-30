@@ -51,7 +51,7 @@ public class Dash : QuickAbility
         Owner.IsDashing     = true;
         Body.AddForce(direction * (dashStrength * scale * Mathf.Sqrt(Owner.AbilityPower)), ForceMode.VelocityChange);
 
-        if (PlayerCam.Local != null) PlayerCam.Local.ChangeFov(PlayerCam.Local.DefaultFov + dashFovBoost);
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.ChangeFov(PlayerCam.Local.DefaultFov + dashFovBoost);
 
         // Counted in physics steps, so every dash covers the same distance. Waiting in seconds ended it on whichever
         // frame came next (gravity and braking back up to a frame late: ±0.7 m at 60 fps, more at lower frame rates)
@@ -73,6 +73,6 @@ public class Dash : QuickAbility
         dashRoutine = null;
         if (Owner == null) return;
         Owner.IsDashing = false;
-        if (PlayerCam.Local != null) PlayerCam.Local.ResetFov();
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.ResetFov();
     }
 }

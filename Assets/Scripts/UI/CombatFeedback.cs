@@ -205,7 +205,7 @@ public class CombatFeedback : MonoBehaviour
 
     private static string Name(int actor)
     {
-        var p = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
+        var p = Participants.Find(actor);
         return p != null && !string.IsNullOrEmpty(p.NickName) ? p.NickName : $"Player {actor}";
     }
 

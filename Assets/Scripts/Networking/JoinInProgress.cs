@@ -67,6 +67,9 @@ public static class JoinInProgress
 
     // ─── Admission (host) ─────────────────────────────────────────────────────
 
+    /// <summary>Host: a bot added during a match comes in like a person joining (a fresh score, the mode's role).</summary>
+    public static void AdmitBot(BotPlayer bot) => Admit(bot);
+
     private static void Admit(PhotonPlayer player)
     {
         if (!PhotonNetwork.IsMasterClient || player == null || PhotonNetwork.CurrentRoom == null) return;
@@ -85,7 +88,7 @@ public static class JoinInProgress
                 [PlayerKeys.MatchId]      = match,
             };
             foreach (string stat in MatchStats.All) props[stat] = 0f;
-            player.SetCustomProperties(props);
+            NetProps.SetPlayer(player, props);   // Bots too
             PlayerRoles.Set(player, PlayerRole.None);   // The host reads it as None at once, before Photon echoes it
         }
 

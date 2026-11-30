@@ -16,7 +16,7 @@ public class HealOrb : QuickAbility
     protected override void Activate()
     {
         Player target = Owner;
-        var cam = PlayerCam.Local != null ? PlayerCam.Local.Camera.transform : null;
+        var cam = View;
         if (cam != null)
         {
             float best = float.MaxValue;

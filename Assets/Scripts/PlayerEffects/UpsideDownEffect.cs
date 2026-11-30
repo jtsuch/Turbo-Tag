@@ -7,11 +7,11 @@ public class UpsideDownEffect : PlayerEffect
 
     protected override void OnEffectStart()
     {
-        if (IsLocalEffect && PlayerCam.Local != null) PlayerCam.Local.SetUpsideDown(true);
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.SetUpsideDown(true);
     }
 
     protected override void OnEffectEnd()
     {
-        if (IsLocalEffect && PlayerCam.Local != null) PlayerCam.Local.SetUpsideDown(false);
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.SetUpsideDown(false);
     }
 }

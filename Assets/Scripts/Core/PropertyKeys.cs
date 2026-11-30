@@ -9,6 +9,10 @@ public static class RoomKeys
     public const string GameMode = "GameMode";
 
 
+    // ─── Bots (written by the master client only; see BotRoster) ──────────────
+    public const string Bots      = "Bots";   // int[]: the bots' actor numbers
+    public const string BotPrefix = "Bot_";   // + actor: that bot's properties (a Hashtable, like a player's)
+
     // ─── Match state (written by the master client only) ──────────────────────
     public const string Phase         = "Match_Phase";
     public const string PhaseStart    = "Match_PhaseStart";
@@ -115,6 +119,10 @@ public static class RuleKeys
     public const string BombTimer          = "Rule_BombTimer";
     public const string PlantTime          = "Rule_PlantTime";
     public const string DefuseTime         = "Rule_DefuseTime";
+
+    // Bots
+    public const string BotSkill           = "Rule_BotSkill";       // 1 easy, 2 normal, 3 hard
+    public const string BotsTakeRoles      = "Rule_BotsTakeRoles";  // Bots can be dealt Hunter / President
 
     // Last Man Standing (rounds use Rule_RoundTime too)
     public const string RoundCount         = "Rule_RoundCount";

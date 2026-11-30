@@ -261,7 +261,7 @@ public abstract class GameMode
     {
         if (player == null) return false;
         bool anyOrder = false;
-        foreach (var other in PhotonNetwork.PlayerList)
+        foreach (var other in Participants.All)
         {
             if (other == player) continue;
             int order = CompareForScoreboard(other, player);
@@ -421,7 +421,7 @@ public abstract class GameMode
         bool dealt = NetProps.Room(RoomKeys.RolesDealt, false);
         if (!dealt) return false;
         NetProps.SetRoom(RoomKeys.RolesDealt, false);
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (PlayerRoles.Get(p) == PlayerRole.None) return false;
         return true;
     }

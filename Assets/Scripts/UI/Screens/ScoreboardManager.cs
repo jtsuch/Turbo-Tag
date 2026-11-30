@@ -158,7 +158,7 @@ public class ScoreboardManager : MenuScreen
     {
         if (tableList == null || !PhotonNetwork.InRoom) return;
 
-        var ranked = new List<PhotonPlayer>(PhotonNetwork.PlayerList);
+        var ranked = new List<PhotonPlayer>(Participants.All);
         ranked.Sort(mode.CompareForScoreboard);
         titleText.text = mode.ScoreboardTitle(ranked);
         var columns = mode.ScoreboardColumns;

@@ -81,7 +81,11 @@ public class PlayerHealth : MonoBehaviourPun
 
     /// <summary>The local shooter hurts this player (shot travelling along <paramref name="direction"/>); the owner applies it.</summary>
     public void RequestDamage(float amount, string weapon, bool headshot, Vector3 direction) =>
-        photonView.RPC(nameof(RPC_Damage), photonView.Owner, amount, PhotonNetwork.LocalPlayer.ActorNumber, weapon, headshot, direction);
+        RequestDamage(amount, weapon, headshot, direction, PhotonNetwork.LocalPlayer.ActorNumber);
+
+    /// <summary>Damage from <paramref name="attacker"/> (a bot's shots name the bot, not the host who runs it).</summary>
+    public void RequestDamage(float amount, string weapon, bool headshot, Vector3 direction, int attacker) =>
+        photonView.RPC(nameof(RPC_Damage), photonView.Owner, amount, attacker, weapon, headshot, direction);
 
     [PunRPC]
     private void RPC_Damage(float amount, int attacker, string weapon, bool headshot, Vector3 direction)
@@ -99,7 +103,7 @@ public class PlayerHealth : MonoBehaviourPun
             float soaked = Mathf.Min(Shield, amount);
             Shield -= soaked;
             amount -= soaked;
-            Sfx.Here(SfxKind.Snap, 0.4f, 1.5f);
+            if (!player.IsBot) Sfx.Here(SfxKind.Snap, 0.4f, 1.5f);
             if (amount <= 0f) return; // All of it into the shield
         }
         if (Armor > 0f)
@@ -107,13 +111,13 @@ public class PlayerHealth : MonoBehaviourPun
             float soaked = Mathf.Min(Armor, amount);
             Armor -= soaked;
             amount -= soaked;
-            if (attacker >= 0 && attacker != photonView.OwnerActorNr) { hurtBy[attacker] = Time.time; combat.NoteDamage(attacker, soaked); }
-            if (amount <= 0f) { Sfx.Here(SfxKind.Snap, 0.3f, 1.2f); return; }
+            if (attacker >= 0 && attacker != player.ActorNumber) { hurtBy[attacker] = Time.time; combat.NoteDamage(attacker, soaked); }
+            if (amount <= 0f) { if (!player.IsBot) Sfx.Here(SfxKind.Snap, 0.3f, 1.2f); return; }
         }
         float before     = Current;
         Current          = Mathf.Max(0f, Current - amount);
         // Damage dealt (what actually came off, not overkill) and assists: hits from other players only
-        if (attacker >= 0 && attacker != photonView.OwnerActorNr)
+        if (attacker >= 0 && attacker != player.ActorNumber)
         {
             hurtBy[attacker] = Time.time;
             combat.NoteDamage(attacker, before - Current);
@@ -132,7 +136,7 @@ public class PlayerHealth : MonoBehaviourPun
             Current = Mathf.Min(Max, 50f);
             fatal = false;
             Fx.Heal(player.transform.position + Vector3.up, true);
-            if (HUDManager.Instance != null) HUDManager.Instance.ShowBanner("Second Life!", 1.5f);
+            if (HUDManager.Instance != null && !player.IsBot) HUDManager.Instance.ShowBanner("Second Life!", 1.5f);
         }
         // Everyone sees the hit land: a flinch, feathers, a thud; the corpse is thrown along the shot
         photonView.RPC(nameof(RPC_HitReact), RpcTarget.All, direction, amount, headshot, fatal);
@@ -140,7 +144,7 @@ public class PlayerHealth : MonoBehaviourPun
 
         if (!fatal) return;
         dead = true;
-        combat.ReportLocalDeath(attacker, weapon, headshot, Assisters(attacker));
+        combat.ReportDeath(player, attacker, weapon, headshot, Assisters(attacker));
         hurtBy.Clear(); // A new life starts with no helpers
     }
 
@@ -152,7 +156,7 @@ public class PlayerHealth : MonoBehaviourPun
         float push = Mathf.Clamp(amount * 0.08f, 1f, 6f);
         player.Body.linearVelocity += flat * push + Vector3.up * push * 0.25f;
         player.NotePushed();
-        if (PlayerCam.Local != null) PlayerCam.Local.Punch(direction, amount);
+        if (PlayerCam.Local != null && !player.IsBot) PlayerCam.Local.Punch(direction, amount);
     }
 
     /// <summary>Last shot that hit this player (every screen), for the flinch and for throwing the ragdoll.</summary>
@@ -168,7 +172,7 @@ public class PlayerHealth : MonoBehaviourPun
         LastHitHeadshot  = headshot;
 
         if (player.TryGetComponent(out HitFlinch flinch)) flinch.Flinch(direction, amount, headshot);
-        if (photonView.IsMine) return; // Your own hit: the HUD flash, hurt sound and view punch cover it
+        if (photonView.IsMine && !player.IsBot) return; // Your own hit: the HUD flash, hurt sound and view punch cover it
 
         Vector3 at = player.transform.position + Vector3.up * (headshot ? player.EyeHeight : player.EyeHeight * 0.6f);
         Fx.Feathers(at, -direction, headshot ? 18 : 10);

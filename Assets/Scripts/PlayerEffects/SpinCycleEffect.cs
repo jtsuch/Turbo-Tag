@@ -14,7 +14,7 @@ public class SpinCycleEffect : PlayerEffect
 
     private void Update()
     {
-        if (!IsLocalEffect || Time.time < nextSpin || PlayerCam.Local == null) return;
+        if (!OnMyScreen || Time.time < nextSpin || PlayerCam.Local == null) return;
         nextSpin = Time.time + Random.Range(3f, 4.5f);
         PlayerCam.Local.SpinAround(360f / 540f); // One full turn
         Sfx.Here(SfxKind.Whoosh, 0.5f);

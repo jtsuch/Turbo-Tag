@@ -111,7 +111,7 @@ public class SearchDestroyMode : TeamMode
     public static int AliveCount(PlayerRole team)
     {
         int n = 0;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (PlayerRoles.Get(p) == team && !IsDead(p.ActorNumber)) n++;
         return n;
     }
@@ -267,7 +267,7 @@ public class SearchDestroyMode : TeamMode
     // Anyone without a team (joined mid-match) goes to the smaller one, and sits out the round in progress
     private void PlaceNewcomers()
     {
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             if (PlayerRoles.IsTeam(PlayerRoles.Get(p))) continue;
             int red = PlayerRoles.Count(PlayerRole.TeamRed), blue = PlayerRoles.Count(PlayerRole.TeamBlue);
@@ -283,7 +283,7 @@ public class SearchDestroyMode : TeamMode
         // The carrier is gone (left, or swapped team): the bomb drops where they were last seen
         if (bomb == BombState.Carried)
         {
-            var holder = PhotonNetwork.CurrentRoom?.GetPlayer(carrier);
+            var holder = Participants.Find(carrier);
             var body = Player.Find(carrier);
             if (body != null && !body.IsDownAfterTag) carrierPos = body.transform.position;
             if (holder == null || PlayerRoles.Get(holder) != attackers || dead.Contains(carrier)) DropBomb(carrierPos);
@@ -308,7 +308,7 @@ public class SearchDestroyMode : TeamMode
     private int AliveMaster(PlayerRole team)
     {
         int n = 0;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (PlayerRoles.Get(p) == team && !dead.Contains(p.ActorNumber)) n++;
         return n;
     }
@@ -327,7 +327,7 @@ public class SearchDestroyMode : TeamMode
         history += winner == Red ? "R" : "B";
         matchOver = Mathf.Max(redWins, blueWins) >= MatchRules.RoundsToWin;
         var winners = winner == Red ? PlayerRole.TeamRed : PlayerRole.TeamBlue;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (PlayerRoles.Get(p) == winners && !dead.Contains(p.ActorNumber)) MatchStats.Add(p, PlayerKeys.StatRoundsSurvived);
         Manager.SetPhase(MatchPhase.RoundEnd, RoundEndSeconds, new Hashtable
         {
@@ -419,7 +419,7 @@ public class SearchDestroyMode : TeamMode
         // Only a clutch defuse is a highlight: the bomb nearly out and an attacker still alive (else kills win out)
         float left = deadline - Time.time;
         bool attackerAlive = false;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (PlayerRoles.Get(p) == AttackingRole && !dead.Contains(p.ActorNumber)) { attackerAlive = true; break; }
         if (left <= ClutchDefuseSeconds && attackerAlive)
             Highlights.Offer(who.ActorNumber, -1, 30f + (ClutchDefuseSeconds - left) * 6f, $"{who.NickName} defuses with {left:0.0}s left!");

@@ -320,7 +320,7 @@ public class RulesEditor : MonoBehaviourPunCallbacks
     {
         if (refreshing || !IsHost) { Refresh(); return; }
         var s = row.Setting;
-        value = s.Clamp(value, PhotonNetwork.CurrentRoom.PlayerCount);
+        value = s.Clamp(value, Participants.Count);
         NetProps.SetRoom(s.roomPropertyKey, value);
         row.Stepper.SetWithoutNotify(value); // The clamped value straight away
     }

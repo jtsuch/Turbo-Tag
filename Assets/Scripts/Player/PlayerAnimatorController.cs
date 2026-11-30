@@ -36,6 +36,9 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerMovement))]
 public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
 {
+    // The person at this screen's own penguin (simulated here, not one of the host's bots)
+    private bool IsOwnView => photonView.IsMine && !BotIdentity.IsBot(photonView);
+
     [Header("References")]
     [SerializeField] private Animator       animator;
     [SerializeField] private Player         player;
@@ -208,7 +211,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
     private void Update()
     {
         // The local player's first-person arms (made as soon as their camera exists)
-        if (photonView.IsMine && FirstPersonArms.Current == null) FirstPersonArms.For(GetComponent<Player>());
+        if (IsOwnView && FirstPersonArms.Current == null) FirstPersonArms.For(GetComponent<Player>());
         if (animator == null) return;
         if (photonView.IsMine) SampleLocalState();
         PushToAnimator();
@@ -347,7 +350,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
     /// reload time. PlayerGun calls it on the shooter's copy and from RPC_Reload on everyone else's.</summary>
     public void PlayReload(float seconds)
     {
-        if (photonView.IsMine && FirstPersonArms.Current != null) FirstPersonArms.Current.Reload(CurrentGunId, seconds);
+        if (IsOwnView && FirstPersonArms.Current != null) FirstPersonArms.Current.Reload(CurrentGunId, seconds);
         if (animator == null || throwLayer < 0 || seconds <= 0.05f) return;
         animator.SetFloat(H_ReloadSpeed, ReloadClipLength / seconds);
         animator.CrossFadeInFixedTime("Reload", 0.08f, throwLayer, 0f);
@@ -364,7 +367,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
     /// the draw time of the gun coming out.</summary>
     public void PlayWeaponSwap(float seconds)
     {
-        if (photonView.IsMine && FirstPersonArms.Current != null) FirstPersonArms.Current.Draw(CurrentGunId, seconds);
+        if (IsOwnView && FirstPersonArms.Current != null) FirstPersonArms.Current.Draw(CurrentGunId, seconds);
         if (animator == null || swapLayer < 0 || seconds <= 0.05f) return;
         animator.SetFloat(H_SwapSpeed, SwapClipLength / seconds);
         animator.CrossFadeInFixedTime("WeaponSwap", 0.05f, swapLayer, 0f);
@@ -377,7 +380,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
 
     public void PlayKnifeSwing()
     {
-        if (photonView.IsMine && FirstPersonArms.Current != null) FirstPersonArms.Current.OneShot("FP_KnifeSwing", 0f);
+        if (IsOwnView && FirstPersonArms.Current != null) FirstPersonArms.Current.OneShot("FP_KnifeSwing", 0f);
         if (animator == null || swapLayer < 0) return;
         animator.CrossFadeInFixedTime("KnifeSwing", 0.04f, swapLayer, 0f);
         swapUntil = Time.time + KnifeClipLength;
@@ -593,7 +596,7 @@ public class PlayerAnimatorController : MonoBehaviourPun, IPunObservable
         bool watchingCamera = PlayerCam.Local != null && PlayerCam.Local.HasViewOverride && !Killcam.IsPlaying;
         if (leftGunFirstPerson != null)
         {
-            bool fp = show && photonView.IsMine && !watchingCamera;
+            bool fp = show && IsOwnView && !watchingCamera;
             if (leftGunFirstPerson.activeSelf != fp) leftGunFirstPerson.SetActive(fp);
             // In the left flipper once the first-person arms exist (it floated under the camera before)
             if (fp && !leftGunInHand)

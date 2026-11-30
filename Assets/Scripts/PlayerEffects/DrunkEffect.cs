@@ -7,11 +7,11 @@ public class DrunkEffect : PlayerEffect
 
     protected override void OnEffectStart()
     {
-        if (IsLocalEffect && PlayerCam.Local != null) PlayerCam.Local.Dizzy(Duration);
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.Dizzy(Duration);
     }
 
     protected override void OnEffectEnd()
     {
-        if (IsLocalEffect && PlayerCam.Local != null) PlayerCam.Local.StopAdminEffects();
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.StopAdminEffects();
     }
 }

@@ -49,6 +49,9 @@ public abstract class PlayerEffect : MonoBehaviour
     /// <summary>True only if this effect is on the local player's client.</summary>
     protected bool IsLocalEffect => player != null && player.IsLocal;
 
+    /// <summary>True when the effect is on the person at this screen (not one of the host's bots): screen visuals.</summary>
+    protected bool OnMyScreen => IsLocalEffect && !player.IsBot;
+
     // ─── Applying ────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -89,7 +92,7 @@ public abstract class PlayerEffect : MonoBehaviour
         StartTime = Time.time;
 
         OnEffectStart();
-        if (IsLocalEffect)
+        if (IsLocalEffect && !player.IsBot)   // The HUD tray lists the person's own effects
         {
             Active.Add(this);
             Started?.Invoke(this);

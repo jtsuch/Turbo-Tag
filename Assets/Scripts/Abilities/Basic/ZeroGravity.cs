@@ -67,7 +67,7 @@ public class ZeroGravity : BasicAbility
         Vector2 input = Owner.CanMove ? Owner.Input.MoveInput : Vector2.zero;
         if (input.sqrMagnitude < 0.01f) return;
 
-        Transform view = cam != null ? cam : PlayerCam.Local != null ? PlayerCam.Local.Camera.transform : transform;
+        Transform view = cam != null ? cam : View;
         Vector3 wish = (view.forward * input.y + view.right * input.x).normalized;
         Vector3 v = Body.linearVelocity;
         float speed = v.magnitude;

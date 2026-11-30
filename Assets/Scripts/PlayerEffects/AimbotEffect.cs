@@ -16,13 +16,13 @@ public class AimbotEffect : PlayerEffect
 
     protected override void OnEffectEnd()
     {
-        if (!IsLocalEffect || player == null) return;
+        if (!OnMyScreen || player == null) return;
 
     }
 
     private void Update()
     {
-        if (!IsLocalEffect || PlayerCam.Local == null || player.Gun == null || player.Gun.Current == null) return;
+        if (!OnMyScreen || PlayerCam.Local == null || player.Gun == null || player.Gun.Current == null) return;
         if (!Input.GetKey(Keybinds.Get(InputAction.Action)) || PauseMenuManager.IsPaused) return;
         var mode = GameModeManager.Instance != null ? GameModeManager.Instance.Mode : null;
         var cam = PlayerCam.Local.Camera.transform;

@@ -64,8 +64,22 @@ public class Spawner : MonoBehaviour
         if (!spawned && Player.Local == null && PhotonNetwork.InRoom) SpawnLocalPlayer();
 
         var local = Player.Local;
-        if (local == null || local.IsCaught || local.transform.position.y >= killHeight) return;
-        LocalPlayerFell();
+        if (local != null && !local.IsCaught && local.transform.position.y < killHeight) LocalPlayerFell();
+        // Bots this client runs (the host's) fall out of the level the same way
+        foreach (var p in Player.All)
+            if (p != null && p.IsBot && p.IsLocal && !p.IsCaught && p.transform.position.y < killHeight) { PlayerFell(p); break; }
+    }
+
+    /// <summary>A penguin this client simulates fell out (the local player, or one of the host's bots).</summary>
+    public void PlayerFell(Player who)
+    {
+        if (who == null || who.IsCaught || !who.IsLocal) return;
+        if (CombatManager.Instance != null) CombatManager.Instance.ReportFall(who);
+        else
+        {
+            RespawnPlayer(who);
+            if (GameModeManager.Instance != null) GameModeManager.Instance.ReportFall(who);
+        }
     }
 
     /// <summary>
@@ -74,14 +88,7 @@ public class Spawner : MonoBehaviour
     /// </summary>
     public void LocalPlayerFell()
     {
-        var local = Player.Local;
-        if (local == null || local.IsCaught) return;
-        if (CombatManager.Instance != null) CombatManager.Instance.ReportFall();
-        else
-        {
-            RespawnLocalPlayer(); // Back on solid ground first, so a catch's ragdoll isn't left in the void
-            if (GameModeManager.Instance != null) GameModeManager.Instance.ReportFall();
-        }
+        PlayerFell(Player.Local);   // Back on solid ground first, so a catch's ragdoll isn't left in the void
     }
 
     // ─── Spawning ─────────────────────────────────────────────────────────────
@@ -101,42 +108,66 @@ public class Spawner : MonoBehaviour
         AbilityLoadout.EnsureLocal();
         PenguinSkins.EnsureLocal(); Cosmetics.EnsureLocal();
 
-        GetSpawnPoint(PlayerRoles.Get(PhotonNetwork.LocalPlayer), out Vector3 position, out Quaternion rotation);
+        GetSpawnPoint(PhotonNetwork.LocalPlayer.ActorNumber, PlayerRoles.Get(PhotonNetwork.LocalPlayer), out Vector3 position, out Quaternion rotation);
         PhotonNetwork.Instantiate(PlayerPrefab, position, rotation);
     }
 
-    /// <summary>Moves the local player to the spawn point for their current role.</summary>
-    public void RespawnLocalPlayer()
+    /// <summary>Master: makes a bot's penguin (the host runs it; the bot's actor number rides in the instantiation data).</summary>
+    public GameObject SpawnBot(int actor)
     {
-        var local = Player.Local;
-        if (local == null) return;
-
-        // A Respawn Beacon of yours (or your team's) takes this respawn, once, mid-match
-        if (!RespawnBeaconObject.TryUse(local, out Vector3 position, out Quaternion rotation))
-            GetSpawnPoint(local.Role, out position, out rotation);
-        local.Teleport(position, rotation);
-        if (PlayerCam.Local != null) PlayerCam.Local.SnapTo(rotation.eulerAngles.y);
-        local.ProtectSpawn(); // 2 s without damage (a white flash on every screen, no message)
+        if (!PhotonNetwork.IsMasterClient) return null;
+        GetSpawnPoint(actor, PlayerRoles.Get(actor), out Vector3 position, out Quaternion rotation);
+        return PhotonNetwork.Instantiate(PlayerPrefab, position, rotation, 0, new object[] { BotIdentity.Marker, actor });
     }
 
-    private void GetSpawnPoint(PlayerRole role, out Vector3 position, out Quaternion rotation)
+    /// <summary>Moves the local player to the spawn point for their current role.</summary>
+    public void RespawnLocalPlayer() => RespawnPlayer(Player.Local);
+
+    /// <summary>
+    /// Every penguin this client runs back to its spawn (a new round's countdown): the local player, and on the host
+    /// every bot.
+    /// </summary>
+    public void RespawnOwnPlayers()
+    {
+        RespawnLocalPlayer();
+        foreach (var p in new List<Player>(Player.All))
+            if (p != null && p.IsBot && p.IsLocal && !p.IsCaught) RespawnPlayer(p);
+    }
+
+    /// <summary>Moves a penguin this client simulates to the spawn point for its current role.</summary>
+    public void RespawnPlayer(Player who)
+    {
+        if (who == null || !who.IsLocal) return;
+
+        // A Respawn Beacon of yours (or your team's) takes this respawn, once, mid-match
+        Vector3 position; Quaternion rotation;
+        if (who.IsBot && who.TryGetComponent(out BotBrain raceBrain) && raceBrain.TryRaceRespawn(out position, out rotation)) { }   // A bot's own last gate
+        else if (!RespawnBeaconObject.TryUse(who, out position, out rotation))
+            GetSpawnPoint(who.ActorNumber, who.Role, out position, out rotation);
+        who.Teleport(position, rotation);
+        if (!who.IsBot && PlayerCam.Local != null) PlayerCam.Local.SnapTo(rotation.eulerAngles.y);
+        if (who.IsBot && who.TryGetComponent(out BotBrain brain)) brain.Respawned(rotation.eulerAngles.y);
+        who.ProtectSpawn(); // 2 s without damage (a white flash on every screen, no message)
+    }
+
+    private void GetSpawnPoint(int actor, PlayerRole role, out Vector3 position, out Quaternion rotation)
     {
         var mode = GameModeManager.Instance != null ? GameModeManager.Instance.Mode : null;
         if (mode != null && mode.TryGetRespawn(role, GameModeManager.Instance.Phase, out position, out rotation)) return;   // Race: the last checkpoint
         if (mode != null && mode.InHunterRoom(role, GameModeManager.Instance.Phase))
         {
-            HunterRoom.Spot(PhotonNetwork.LocalPlayer.ActorNumber, out position, out rotation);   // Waiting off the map
+            HunterRoom.Spot(actor, out position, out rotation);   // Waiting off the map
             return;
         }
         if (mode != null && mode.UsesSpawnPoints && SpawnPoint.All.Count > 0)
         {
-            SpawnPoint point = PickSpawnPoint(role);
+            SpawnPoint point = PickSpawnPoint(actor, role);
             position = point.transform.position;
             rotation = Quaternion.Euler(0f, point.transform.eulerAngles.y, 0f);
             return;
         }
 
-        int index = LocalPlayerIndex(out int total);
+        int index = PlayerIndex(actor, out int total);
         bool hunter = role == PlayerRole.Hunter;
 
         Transform[] points = hunter ? hunterSpawns : hiderSpawns;
@@ -169,7 +200,7 @@ public class Spawner : MonoBehaviour
     public void HunterStart(int actor, out Vector3 position, out Quaternion rotation)
     {
         int index = 0, count = 0;
-        foreach (var p in PhotonNetwork.PlayerList)   // Sorted by actor number
+        foreach (var p in Participants.All)   // Sorted by actor number
         {
             if (PlayerRoles.Get(p) != PlayerRole.Hunter) continue;
             if (p.ActorNumber == actor) index = count;
@@ -216,7 +247,7 @@ public class Spawner : MonoBehaviour
     /// <see cref="SafeSpawnDistance"/> away and within 75% of the safest, else within 85% of the safest. On every
     /// spawn the player also gets <see cref="Player.SpawnProtectionSeconds"/> without damage.
     /// </summary>
-    private static SpawnPoint PickSpawnPoint(PlayerRole role)
+    private static SpawnPoint PickSpawnPoint(int actor, PlayerRole role)
     {
         var points = new List<SpawnPoint>(SpawnPoint.All);
         points.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
@@ -240,13 +271,13 @@ public class Spawner : MonoBehaviour
             int seed = match != 0 ? unchecked(match * 31 + round) : (int)(start * 1000.0 % int.MaxValue);
             var seeded = new System.Random(seed);
             var spread = Spread(points, seeded.Next(points.Count));
-            int index = team ? TeammateIndex(role) : LocalPlayerIndex(out _);
+            int index = team ? TeammateIndex(actor, role) : PlayerIndex(actor, out _);
             return lastSpawnPoint = spread[index % spread.Count];
         }
 
         var others = new List<Vector3>();
         foreach (var p in Player.All)
-            if (!p.IsLocal && !p.IsDownAfterTag && !p.IsCaught && !(team && p.Role == role)) others.Add(p.transform.position);
+            if (p.ActorNumber != actor && !p.IsDownAfterTag && !p.IsCaught && !(team && p.Role == role)) others.Add(p.transform.position);
 
         float Safety(SpawnPoint point)
         {
@@ -300,25 +331,25 @@ public class Spawner : MonoBehaviour
         return role == PlayerRole.TeamRed ? sorted.GetRange(0, half) : sorted.GetRange(sorted.Count - half, half);
     }
 
-    // The local player's place among their teammates (by actor number), so teammates take different points
-    private static int TeammateIndex(PlayerRole role)
+    // A player's place among their teammates (by actor number), so teammates take different points
+    private static int TeammateIndex(int actor, PlayerRole role)
     {
         int index = 0;
-        foreach (var p in PhotonNetwork.PlayerList) // Sorted by actor number
+        foreach (var p in Participants.All) // People by actor number, then bots
         {
-            if (p.IsLocal) return index;
+            if (p.ActorNumber == actor) return index;
             if (PlayerRoles.Get(p) == role) index++;
         }
         return index;
     }
 
-    // Stable 0-based index of the local player among everyone in the room
-    private static int LocalPlayerIndex(out int total)
+    // Stable 0-based index of a player among everyone in the match (people, then bots)
+    private static int PlayerIndex(int actor, out int total)
     {
-        var players = PhotonNetwork.PlayerList; // Sorted by actor number
+        var players = Participants.All;
         total = players.Length;
         for (int i = 0; i < players.Length; i++)
-            if (players[i].IsLocal) return i;
+            if (players[i].ActorNumber == actor) return i;
         return 0;
     }
 

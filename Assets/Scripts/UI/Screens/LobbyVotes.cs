@@ -76,7 +76,7 @@ public static class LobbyVotes
     {
         var list = new List<PhotonPlayer>();
         if (!PhotonNetwork.InRoom || string.IsNullOrEmpty(value)) return list;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (NetProps.Of(p, Key(kind), "") == value) list.Add(p);
         list.Sort((a, b) =>
         {
@@ -90,7 +90,7 @@ public static class LobbyVotes
     public static void ClearAll()
     {
         if (!PhotonNetwork.IsMasterClient || !PhotonNetwork.InRoom) return;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             var props = new Hashtable();
             foreach (Kind kind in System.Enum.GetValues(typeof(Kind)))
@@ -114,7 +114,7 @@ public static class LobbyVotes
         {
             var counts = new Dictionary<string, int>();
             int total = 0;
-            foreach (var p in PhotonNetwork.PlayerList)
+            foreach (var p in Participants.All)
             {
                 string id = NetProps.Of(p, Key(ForSlot(slot)), "");
                 if (id == "" || AbilityCatalog.SlotOf(id) != slot || !AbilityCatalog.IsUsable(id)) continue;

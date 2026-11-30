@@ -95,7 +95,7 @@ public class TripWireObject : TacticalTrapObject
         // The placer hears about it: a line in the feed, a map pulse and a ping where it happened
         if (photonView.IsMine)
         {
-            var who = PhotonNetwork.CurrentRoom != null ? PhotonNetwork.CurrentRoom.GetPlayer(caught) : null;
+            var who = PhotonNetwork.CurrentRoom != null ? Participants.Find(caught) : null;
             CombatHud.Post($"<color=#FF5A5A>Trip Wire</color> caught {(who != null ? who.NickName : "someone")}!", 4f);
             Minimap.Pulse(new Color(1f, 0.3f, 0.3f));
             PingMarkers.Add(at, PingKind.HunterThere, "TripWire");

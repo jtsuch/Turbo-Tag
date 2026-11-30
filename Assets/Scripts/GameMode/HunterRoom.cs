@@ -48,7 +48,7 @@ public class HunterRoom : MonoBehaviour
     {
         if (Instance != null) Instance.Ensure();
         int index = 0, count = 0;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             if (PlayerRoles.Get(p) != PlayerRole.Hunter) continue;
             if (p.ActorNumber == actor) index = count;
@@ -74,7 +74,7 @@ public class HunterRoom : MonoBehaviour
 
         // The decoys: one per hunter in the room, on every screen
         wanted.Clear();
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (mode.InHunterRoom(PlayerRoles.Get(p), phase)) wanted.Add(p.ActorNumber);
         gone.Clear();
         foreach (var actor in decoys.Keys) if (!wanted.Contains(actor)) gone.Add(actor);
@@ -92,8 +92,13 @@ public class HunterRoom : MonoBehaviour
                 decoy.transform.SetPositionAndRotation(at, facing);
             }
 
-        // The local player: into the room, or out of it onto their decoy's spot
-        var local = Player.Local;
+        // The local player (and on the host its bots): into the room, or out of it onto their decoy's spot
+        foreach (var p in Player.All)
+            if (p != null && p.IsLocal && (p.IsBot || p == Player.Local)) PlaceOwn(p, mode, phase);
+    }
+
+    private void PlaceOwn(Player local, GameMode mode, MatchPhase phase)
+    {
         if (local == null || local.IsCaught) return;
         bool belongs = mode.InHunterRoom(local.Role, phase);
         bool inside = room != null && Inside(local.transform.position);
@@ -109,19 +114,20 @@ public class HunterRoom : MonoBehaviour
                 Spawner.Instance.HunterStart(local.ActorNumber, out Vector3 position, out Quaternion rotation);
                 Move(local, position, rotation);   // The hunt: take over the decoy
             }
-            else if (Spawner.Instance != null) Spawner.Instance.RespawnLocalPlayer();
+            else if (Spawner.Instance != null) Spawner.Instance.RespawnPlayer(local);
         }
     }
 
     private static void Move(Player local, Vector3 position, Quaternion rotation)
     {
         local.Teleport(position, rotation);
-        if (PlayerCam.Local != null) PlayerCam.Local.SnapTo(rotation.eulerAngles.y);
+        if (local.IsBot) { if (local.TryGetComponent(out BotBrain brain)) brain.Respawned(rotation.eulerAngles.y); }
+        else if (PlayerCam.Local != null) PlayerCam.Local.SnapTo(rotation.eulerAngles.y);
     }
 
     private static PhotonPlayer FindPlayer(int actor)
     {
-        foreach (var p in PhotonNetwork.PlayerList) if (p.ActorNumber == actor) return p;
+        foreach (var p in Participants.All) if (p.ActorNumber == actor) return p;
         return null;
     }
 

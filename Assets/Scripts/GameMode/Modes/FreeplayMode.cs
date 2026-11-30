@@ -14,7 +14,7 @@ public class FreeplayMode : GameMode
 
     public override void StartMatch()
     {
-        foreach (var player in PhotonNetwork.PlayerList)
+        foreach (var player in Participants.All)
             PlayerRoles.Set(player, PlayerRole.None);
 
         Manager.SetPhase(MatchPhase.Active, 0f);

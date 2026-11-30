@@ -18,6 +18,7 @@ public class LobbyScreen : MenuScreen
 {
     private RectTransform playerGrid;
     private TMP_Text playerCount, roomTitle;
+    private Button addBot;
     private readonly List<(Image ring, string skin)> swatches = new();
 
     private RawImage mapThumb;
@@ -79,6 +80,9 @@ public class LobbyScreen : MenuScreen
         UIKit.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(36f, -24f), new Vector2(400f, 60f));
         playerCount = UIKit.Text(card, "", 30f, UIKit.Font.Display, Theme.primary, TextAlignmentOptions.Right);
         UIKit.Place(playerCount.rectTransform, new Vector2(1f, 1f), new Vector2(-36f, -28f), new Vector2(200f, 52f));
+        // The host adds bots (Justin, Nov 29): they take seats like people, "[BOT]" before the name
+        addBot = UIKit.Button(card, "+ Add Bot", UIKit.Style.Secondary, () => { if (!BotRoster.Add()) Toast("The room is full"); else RefreshPlayers(); }, 44f, 22f);
+        UIKit.Place((RectTransform)addBot.transform, new Vector2(1f, 1f), new Vector2(-250f, -30f), new Vector2(200f, 52f));
 
         var area = UIKit.Rect("Area", card);
         UIKit.Stretch(area, 28f, 16f, 100f, 28f);
@@ -234,7 +238,12 @@ public class LobbyScreen : MenuScreen
     }
 
     public override void OnJoinedRoom()                               { PenguinSkins.EnsureLocal(); Cosmetics.EnsureLocal(); RefreshAll(); }
-    public override void OnRoomPropertiesUpdate(Hashtable changed)    => RefreshMatch();
+    public override void OnRoomPropertiesUpdate(Hashtable changed)
+    {
+        RefreshMatch();
+        foreach (var key in changed.Keys)
+            if (key is string k && (k == RoomKeys.Bots || k.StartsWith(RoomKeys.BotPrefix))) { RefreshPlayers(); break; }
+    }
     public override void OnPlayerEnteredRoom(PhotonPlayer newPlayer)  { RefreshPlayers(); Toast($"{newPlayer.NickName} joined!"); }
     public override void OnPlayerLeftRoom(PhotonPlayer otherPlayer)   => RefreshPlayers();
     public override void OnPlayerPropertiesUpdate(PhotonPlayer target, Hashtable changed)
@@ -289,10 +298,15 @@ public class LobbyScreen : MenuScreen
         if (!PhotonNetwork.InRoom) return;
         var room = PhotonNetwork.CurrentRoom;
         roomTitle.text = room.Name;
-        playerCount.text = $"{room.PlayerCount}/{room.MaxPlayers}";
+        playerCount.text = $"{Participants.Count}/{RoomFactory.MaxPlayers}";   // Bots take seats too
+        if (addBot != null)
+        {
+            addBot.gameObject.SetActive(IsHost);
+            addBot.interactable = Participants.Count < RoomFactory.MaxPlayers;
+        }
 
         foreach (Transform child in playerGrid) Destroy(child.gameObject);
-        var players = new List<PhotonPlayer>(PhotonNetwork.PlayerList);
+        var players = new List<PhotonPlayer>(Participants.All);
         players.Sort((a, b) => a.IsMasterClient != b.IsMasterClient ? (a.IsMasterClient ? -1 : 1) : a.ActorNumber.CompareTo(b.ActorNumber));
         foreach (var p in players) PlayerCard(p);
         RequestLayout();
@@ -320,11 +334,17 @@ public class LobbyScreen : MenuScreen
         UIKit.Size(tags, height: 30f);
         if (p.IsMasterClient) UIKit.Chip(tags, "HOST", Theme.primary);
         if (p.IsLocal) UIKit.Chip(tags, "YOU", Theme.cyan);
+        bool bot = p is BotPlayer;
+        if (bot) UIKit.Chip(tags, "BOT", Theme.secondary);
 
         if (IsHost && !p.IsLocal)
         {
             var target = p;
-            var kick = UIKit.RoundButton(card.transform, "×", () => PhotonNetwork.CloseConnection(target), 48f, UIKit.Style.Danger);
+            var kick = UIKit.RoundButton(card.transform, "×", () =>
+            {
+                if (target is BotPlayer) { BotRoster.Remove(target.ActorNumber); RefreshPlayers(); }
+                else PhotonNetwork.CloseConnection(target);
+            }, 48f, UIKit.Style.Danger);
             kick.GetComponent<UIButtonFx>().ClickSound = UISound.Kind.Back;
         }
     }

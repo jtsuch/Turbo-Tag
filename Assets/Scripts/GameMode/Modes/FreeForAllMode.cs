@@ -40,7 +40,7 @@ public class FreeForAllMode : GameMode
     public override void StartMatch()
     {
         tally.Clear();
-        foreach (var player in PhotonNetwork.PlayerList)
+        foreach (var player in Participants.All)
             PlayerRoles.Set(player, PlayerRole.None);
         Scores.ResetAll();
         Manager.SetPhase(MatchPhase.Countdown, MatchRules.CountdownTime, new Hashtable { [RoomKeys.Round] = 1 });
@@ -68,7 +68,7 @@ public class FreeForAllMode : GameMode
     private void EndMatch()
     {
         PhotonPlayer leader = null;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             if (leader == null) { leader = p; continue; }
             int byPoints = Get(p, PlayerKeys.Score).CompareTo(Get(leader, PlayerKeys.Score));
@@ -81,7 +81,7 @@ public class FreeForAllMode : GameMode
     private float LeaderPoints()
     {
         float best = float.MinValue;
-        foreach (var p in PhotonNetwork.PlayerList) best = Mathf.Max(best, Get(p, PlayerKeys.Score));
+        foreach (var p in Participants.All) best = Mathf.Max(best, Get(p, PlayerKeys.Score));
         return best;
     }
 
@@ -119,7 +119,7 @@ public class FreeForAllMode : GameMode
     public override void OnPhaseChanged(MatchPhase phase)
     {
         if (phase == MatchPhase.Countdown && Spawner.Instance != null)
-            Spawner.Instance.RespawnLocalPlayer();
+            Spawner.Instance.RespawnOwnPlayers();
     }
 
     public override bool CanMove(PlayerRole role, MatchPhase phase) => phase != MatchPhase.Countdown;
@@ -147,7 +147,7 @@ public class FreeForAllMode : GameMode
     private static string WinnerLabel()
     {
         int actor = NetProps.Room(RoomKeys.Winner, -1);
-        var winner = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
+        var winner = Participants.Find(actor);
         return winner != null ? $"{winner.NickName} wins!" : "Match Over";
     }
 

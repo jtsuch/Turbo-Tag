@@ -159,7 +159,7 @@ public static class ProfileStats
         if (mode == null || me == null || !mode.GivesXp) return;
         var d = Current;
         int levelBefore = Level;
-        int players = PhotonNetwork.PlayerList.Length;
+        int players = Participants.All.Length;
         bool won = players >= 2 && mode.DidWin(me);
 
         // XP: playing, winning, and the mode's own rate for its points

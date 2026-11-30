@@ -96,7 +96,7 @@ public class DonutManager : MonoBehaviourPunCallbacks
 
         if (Time.time < nextSpawnAt) return;
 
-        int max = 2 + PhotonNetwork.CurrentRoom.PlayerCount / 4 + (party ? 4 : 0); // 2 for up to 3 players … 5 for 12
+        int max = 2 + Participants.Count / 4 + (party ? 4 : 0); // 2 for up to 3 players … 5 for 12
         if (expiry.Count >= max) { nextSpawnAt = Time.time + 3f; return; } // Full: check again soon
         if (!TryFindSpot(out Vector3 ground)) { nextSpawnAt = Time.time + 2f; return; } // Unlucky: try again shortly
         nextSpawnAt = Time.time + interval * Random.Range(0.8f, 1.2f);
@@ -381,7 +381,7 @@ public class DonutManager : MonoBehaviourPunCallbacks
         }
         if (golden && takenBy > 0)
         {
-            var taker = PhotonNetwork.CurrentRoom?.GetPlayer(takenBy);
+            var taker = Participants.Find(takenBy);
             string name = taker == null ? "Someone" : string.IsNullOrEmpty(taker.NickName) ? $"Player {takenBy}" : taker.NickName;
             CombatHud.Post($"<color=#FFD23F><b>GOLDEN!</b> {name} grabbed a golden donut</color>"); // The fonts have no star glyph
         }
@@ -450,7 +450,7 @@ public class DonutManager : MonoBehaviourPunCallbacks
 
     private static string NameOf(int actor)
     {
-        var p = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
+        var p = Participants.Find(actor);
         return p == null ? "Someone" : string.IsNullOrEmpty(p.NickName) ? $"Player {actor}" : p.NickName;
     }
 

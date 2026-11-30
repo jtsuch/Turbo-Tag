@@ -46,7 +46,7 @@ public class RaceMode : GameMode
     {
         closing = false;
         announcedWinner = -1;
-        foreach (var player in PhotonNetwork.PlayerList) PlayerRoles.Set(player, PlayerRole.None);
+        foreach (var player in Participants.All) PlayerRoles.Set(player, PlayerRole.None);
         Scores.ResetAll();
         Manager.SetPhase(MatchPhase.Countdown, MatchRules.CountdownTime,
             new Hashtable { [RoomKeys.Round] = 1, [RoomKeys.RaceCloseAt] = 0d });
@@ -72,7 +72,7 @@ public class RaceMode : GameMode
 
     private void ActiveUpdate()
     {
-        var players = PhotonNetwork.PlayerList;
+        var players = Participants.All;
         int finished = 0;
         PhotonPlayer first = null;
         foreach (var p in players)
@@ -103,7 +103,7 @@ public class RaceMode : GameMode
     private void EndRace()
     {
         if (Phase == MatchPhase.MatchEnd) return;
-        var ranked = new List<PhotonPlayer>(PhotonNetwork.PlayerList);
+        var ranked = new List<PhotonPlayer>(Participants.All);
         ranked.Sort(CompareForScoreboard);
         int n = ranked.Count;
         for (int i = 0; i < n; i++)
@@ -118,7 +118,7 @@ public class RaceMode : GameMode
     {
         if (phase != MatchPhase.Countdown) return;
         RaceProgress.Reset();
-        if (Spawner.Instance != null) Spawner.Instance.RespawnLocalPlayer();   // Back on the start line
+        if (Spawner.Instance != null) Spawner.Instance.RespawnOwnPlayers();   // Back on the start line (bots too)
         AnnounceAbilities();
     }
 
@@ -214,7 +214,7 @@ public class RaceMode : GameMode
         var me = PhotonNetwork.LocalPlayer;
         if (me == null) return 1;
         int place = 1;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
             if (p != me && Ahead(p, me)) place++;
         return place;
     }

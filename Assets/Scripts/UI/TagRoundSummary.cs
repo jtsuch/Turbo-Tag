@@ -26,7 +26,7 @@ public class TagRoundSummary : MonoBehaviour
         var manager = GameModeManager.Instance;
         if (manager == null || manager.Mode is not TagMode) return 0;
         int n = 0;
-        foreach (var p in PhotonNetwork.PlayerList) if (PlayerRoles.Get(p) == PlayerRole.Hider) n++;
+        foreach (var p in Participants.All) if (PlayerRoles.Get(p) == PlayerRole.Hider) n++;
         return n;
     }
 
@@ -77,7 +77,7 @@ public class TagRoundSummary : MonoBehaviour
     private void LastHider()
     {
         string name = "";
-        foreach (var p in PhotonNetwork.PlayerList) if (PlayerRoles.Get(p) == PlayerRole.Hider) name = p.NickName;
+        foreach (var p in Participants.All) if (PlayerRoles.Get(p) == PlayerRole.Hider) name = p.NickName;
         bool me = PlayerRoles.Get(PhotonNetwork.LocalPlayer) == PlayerRole.Hider;
         if (HUDManager.Instance != null)
             HUDManager.Instance.ShowBanner(me ? "<size=70%>YOU'RE THE</size>\nLAST HIDER!" : $"<size=70%>LAST HIDER</size>\n{name}", 3f);
@@ -91,7 +91,7 @@ public class TagRoundSummary : MonoBehaviour
         PhotonPlayer longest = null, tagger = null, closest = null;
         float longestTime = 0f, closestDistance = float.MaxValue;
         int mostTags = 0;
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             float survived = NetProps.Of(p, PlayerKeys.RoundSurvived, 0f);
             if (survived > longestTime) { longestTime = survived; longest = p; }

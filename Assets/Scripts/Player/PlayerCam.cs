@@ -91,11 +91,26 @@ public class PlayerCam : MonoBehaviour
 
     // ─── Unity Lifecycle ──────────────────────────────────────────────────────
 
+    /// <summary>A bot's view (the host runs it): turned by its controls, never rendered or heard.</summary>
+    public bool IsBotView { get; private set; }
+    private BotControls botControls;
+
+    /// <summary>The bot's controls this view follows.</summary>
+    public void FollowBot(BotControls controls) => botControls = controls;
+
     private void Awake()
     {
         if (view != null && !view.IsMine)
         {
             enabled = false;
+            return;
+        }
+        if (BotIdentity.IsBot(view))
+        {
+            IsBotView = true;
+            if (cam != null) cam.enabled = false;
+            foreach (var c in GetComponentsInChildren<Camera>(true)) c.enabled = false;
+            foreach (var l in GetComponentsInChildren<AudioListener>(true)) l.enabled = false;
             return;
         }
         _local = this;
@@ -149,8 +164,9 @@ public class PlayerCam : MonoBehaviour
         UpdateSpeedFeel();
         bool paused = PauseMenuManager.IsPaused;
 
+        if (IsBotView) paused = false;   // A bot never pauses and leaves the mouse alone
         // The gun picker frees the mouse to click a gun, the admin console to scroll its log (and the view stops turning)
-        if ((GunPicker.IsOpen && !paused) || AdminConsole.IsOpen || HunterClassPicker.IsOpen)
+        else if ((GunPicker.IsOpen && !paused) || AdminConsole.IsOpen || HunterClassPicker.IsOpen)
         {
             if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
             {
@@ -473,6 +489,11 @@ public class PlayerCam : MonoBehaviour
 
     private void ReadMouse()
     {
+        if (IsBotView)
+        {
+            if (botControls != null) { yRotation = botControls.Yaw; xRotation = Mathf.Clamp(botControls.Pitch, -89f, 89f); }
+            return;
+        }
         // The clip recorder sets the view directly
         if (SimInput.Active)
         {

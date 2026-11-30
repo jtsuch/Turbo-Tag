@@ -59,7 +59,7 @@ public class SpyCamera : TrapAbility
         if (on) foreach (var other in Owner.GetComponents<Ability>()) if (other != this && other.enabled) other.Cancel();
         var initializer = Owner.GetComponent<PlayerInitializer>();
         if (initializer != null) initializer.SetOwnBodyVisible(on); // See yourself from the camera
-        if (PlayerCam.Local != null)
+        if (OnMyScreen && PlayerCam.Local != null)
             PlayerCam.Local.SetViewOverride(on ? placed.ViewPoint : null, on ? placed.Look : null);
     }
 

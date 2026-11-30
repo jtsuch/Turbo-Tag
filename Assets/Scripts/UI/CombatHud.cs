@@ -494,7 +494,7 @@ public class CombatHud : MonoBehaviour
 
     private static string Name(int actor)
     {
-        var p = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
+        var p = Participants.Find(actor);
         string name = p == null ? "Someone" : string.IsNullOrEmpty(p.NickName) ? $"Player {actor}" : p.NickName;
         if (actor == PhotonNetwork.LocalPlayer.ActorNumber) return $"<color=#FFC93C>{name}</color>";
         // Team modes: names in their team's colour

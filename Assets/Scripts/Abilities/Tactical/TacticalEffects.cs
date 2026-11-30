@@ -15,7 +15,7 @@ public class InkedEffect : PlayerEffect
 
     protected override void OnEffectStart()
     {
-        if (!IsLocalEffect) return;
+        if (!IsLocalEffect || player.IsBot) return;   // A bot's ink is on its own (absent) screen
         canvas = UIKit.Canvas("Ink", 4);
         // A dark wash over the whole view, then big blots everywhere on top (the middle is all but black)
         wash = UIKit.Rect("Wash", canvas.transform).gameObject.AddComponent<UnityEngine.UI.Image>();
@@ -92,6 +92,7 @@ public class StunnedEffect : PlayerEffect
         player.SetFlag(PlayerFlag.Stunned, true);
         player.Modifiers.Set(Stat.Speed, this, Speed);
         if (player.Gun != null) player.Gun.FireRateMultiplier *= FireRate;
+        if (player.IsBot) return;   // The rest is the person's screen
         if (PlayerCam.Local != null) { PlayerCam.Local.AddShake(0.3f); PlayerCam.Local.Dizzy(Mathf.Max(Duration, 0.5f)); }
 
         // On screen: a pulsing yellow edge and little stars circling the top of the view
@@ -200,6 +201,7 @@ public class BubbleShieldEffect : PlayerEffect
         if (!IsLocalEffect) return;
         if (player.Health != null) player.Health.Shield = Amount;
         player.SetFlag(PlayerFlag.Barrier, true);
+        if (player.IsBot) return;
         edge = UIKit.Canvas("Shield Edge", 1);
         edgeImage = UIKit.Rect("Edge", edge.transform).gameObject.AddComponent<UnityEngine.UI.Image>();
         UIKit.Stretch(edgeImage.rectTransform);

@@ -16,7 +16,7 @@ public class TeleportGunEffect : PlayerEffect
 
     protected override void OnEffectEnd()
     {
-        if (!IsLocalEffect || player == null) return;
+        if (!OnMyScreen || player == null) return;
 
     }
 
@@ -24,7 +24,7 @@ public class TeleportGunEffect : PlayerEffect
 
     private void Update()
     {
-        if (!IsLocalEffect || PlayerCam.Local == null || player.IsCaught) return;
+        if (!OnMyScreen || PlayerCam.Local == null || player.IsCaught) return;
         HUDManager.Prompt(KeyCode.Mouse2, $"Teleport ({uses} left)");
         if (PauseMenuManager.IsPaused || !Input.GetKeyDown(KeyCode.Mouse2)) return;
 

@@ -49,7 +49,7 @@ public class ScoreController : MonoBehaviour
     {
         PhotonPlayer leader = null;
         float best = float.MinValue;
-        foreach (var player in PhotonNetwork.PlayerList)
+        foreach (var player in Participants.All)
         {
             float score = GetLive(player);
             if (score > best) { best = score; leader = player; }
@@ -67,7 +67,7 @@ public class ScoreController : MonoBehaviour
     public List<(PhotonPlayer player, float score)> GetStandings()
     {
         var standings = new List<(PhotonPlayer, float)>();
-        foreach (var player in PhotonNetwork.PlayerList)
+        foreach (var player in Participants.All)
             standings.Add((player, GetLive(player)));
         standings.Sort((a, b) => b.Item2.CompareTo(a.Item2));
         return standings;
@@ -85,7 +85,7 @@ public class ScoreController : MonoBehaviour
 
     public void ResetAll()
     {
-        foreach (var player in PhotonNetwork.PlayerList)
+        foreach (var player in Participants.All)
         {
             NetProps.SetPlayer(player, PlayerKeys.Score, 0f);
             NetProps.SetPlayer(player, PlayerKeys.DangerPoints, 0f);

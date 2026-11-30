@@ -270,14 +270,14 @@ public class PregameScreen : MenuScreen
     // ─── Ready and start ──────────────────────────────────────────────────────
 
     private bool IsReady(Photon.Realtime.Player p) =>
-        p.IsLocal ? localReady : NetProps.Of(p, PlayerKeys.Ready, false);
+        p is BotPlayer || (p.IsLocal ? localReady : NetProps.Of(p, PlayerKeys.Ready, false));   // Bots are always ready
 
     private readonly List<string> waiting = new();
 
     private void Update()
     {
         UpdateRole();
-        var players = PhotonNetwork.PlayerList;
+        var players = Participants.All;
         int ready = 0;
         waiting.Clear();
         foreach (var p in players)
@@ -308,7 +308,7 @@ public class PregameScreen : MenuScreen
             map = SceneNames.DefaultMap;
         }
 
-        foreach (var p in PhotonNetwork.PlayerList) NetProps.SetPlayer(p, PlayerKeys.Ready, false); // Fresh next time
+        foreach (var p in Participants.All) NetProps.SetPlayer(p, PlayerKeys.Ready, false); // Fresh next time
         // The vote's draw: the abilities everyone has this match (AbilityLoadout.Of reads it), before anyone loads
         var draw = voting ? LobbyVotes.DrawAbilities() : new string[0];
         if (voting) Debug.Log("[Pregame] Ability vote drew: " + string.Join(", ", draw));

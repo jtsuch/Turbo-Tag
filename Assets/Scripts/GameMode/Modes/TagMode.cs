@@ -59,7 +59,7 @@ public class TagMode : GameMode
         if (TakeDealtRoles())
         {
             var hunters = new List<int>();
-            foreach (var p in PhotonNetwork.PlayerList)
+            foreach (var p in Participants.All)
                 if (PlayerRoles.Get(p) == PlayerRole.Hunter) hunters.Add(p.ActorNumber);
             NetProps.SetRoom(RoomKeys.ServedAsHunter, hunters.ToArray());
             StartRound(1, keepRoles: true);
@@ -90,7 +90,7 @@ public class TagMode : GameMode
     {
         // Anyone still without a role mid-match (a join that slipped past OnPlayerJoined, a host change): a hunter
         if (Phase == MatchPhase.Countdown || Phase == MatchPhase.Hiding || Phase == MatchPhase.Active)
-            foreach (var p in PhotonNetwork.PlayerList)
+            foreach (var p in Participants.All)
                 if (PlayerRoles.Get(p) == PlayerRole.None) PlayerRoles.Set(p, PlayerRole.Hunter);
 
         switch (Phase)
@@ -127,7 +127,7 @@ public class TagMode : GameMode
         caughtThisRound.Clear();
         becameHunterAt.Clear();
         roundTags.Clear();
-        foreach (var p in PhotonNetwork.PlayerList)
+        foreach (var p in Participants.All)
         {
             NetProps.SetPlayer(p, PlayerKeys.RoundTags, 0);
             NetProps.SetPlayer(p, PlayerKeys.RoundSurvived, 0f);
@@ -142,16 +142,18 @@ public class TagMode : GameMode
     /// </summary>
     private void AssignRoles()
     {
-        PhotonPlayer[] players = PhotonNetwork.PlayerList;
+        PhotonPlayer[] players = Participants.All;
 
         // At least one hider and one hunter (the lobby caps the rule too, but players may have left).
         // A solo player stays a hider so the mode is still playable for testing.
-        int hunterCount = Mathf.Clamp(MatchRules.HunterCount, 1, Mathf.Max(0, players.Length - 1));
+        // Only those who may hunt (bots, when the Bots rule says so)
+        var eligible = Participants.Eligible(players);
+        int hunterCount = Mathf.Clamp(MatchRules.HunterCount, 1, Mathf.Max(0, Mathf.Min(eligible.Count, players.Length - 1)));
 
         var served = new HashSet<int>(NetProps.Room(RoomKeys.ServedAsHunter, new int[0]));
         var fresh  = new List<PhotonPlayer>();
         var repeat = new List<PhotonPlayer>();
-        foreach (var p in players) (served.Contains(p.ActorNumber) ? repeat : fresh).Add(p);
+        foreach (var p in eligible) (served.Contains(p.ActorNumber) ? repeat : fresh).Add(p);
         Shuffle(fresh);
         Shuffle(repeat);
 
@@ -171,10 +173,10 @@ public class TagMode : GameMode
     // Every player still here has started a round as hunter (a solo test match is one round)
     private static bool EveryoneHasHunted()
     {
-        if (PhotonNetwork.PlayerList.Length < 2) return true;
+        if (Participants.All.Length < 2) return true;
         var served = new HashSet<int>(NetProps.Room(RoomKeys.ServedAsHunter, new int[0]));
-        foreach (var p in PhotonNetwork.PlayerList)
-            if (!served.Contains(p.ActorNumber)) return false;
+        foreach (var p in Participants.All)
+            if (Participants.CanTakeSpecialRole(p) && !served.Contains(p.ActorNumber)) return false;   // Bots only if they may hunt
         return true;
     }
 
@@ -214,7 +216,7 @@ public class TagMode : GameMode
     /// <summary>The round is over when no hiders remain (or no hunters are left to chase them).</summary>
     private bool IsRoundDecided()
     {
-        if (PhotonNetwork.PlayerList.Length < 2) return false; // Solo: play until the seek limit
+        if (Participants.All.Length < 2) return false; // Solo: play until the seek limit
         return RemainingHiders().Count == 0 || PlayerRoles.Count(PlayerRole.Hunter) == 0;
     }
 
@@ -311,7 +313,7 @@ public class TagMode : GameMode
     {
         // Each client puts its own player back at the right spawn for the new round
         if (phase == MatchPhase.Countdown && Spawner.Instance != null)
-            Spawner.Instance.RespawnLocalPlayer();
+            Spawner.Instance.RespawnOwnPlayers();
     }
 
     public override void OnLocalPlayerContact(Player local, Player other)
@@ -319,12 +321,12 @@ public class TagMode : GameMode
         if (Phase != MatchPhase.Active)                                   return;
         if (local.Role != PlayerRole.Hunter || other.Role != PlayerRole.Hider) return;
 
-        int actor = other.ActorNumber;
+        int actor = other.ActorNumber * 7 + local.ActorNumber * 100003;   // Per tagger and target (bots tag from one client)
         if (lastContactRequest.TryGetValue(actor, out float last) && Time.time - last < ContactRetrySeconds)
             return;
 
         lastContactRequest[actor] = Time.time;
-        Manager.RequestTag(other);
+        Manager.RequestTag(local, other);
     }
 
     public override bool UsesHunterRoom => true;

@@ -29,6 +29,10 @@ public static class MatchRules
     public static string Map         => NetProps.Room(RoomKeys.Map, SceneNames.DefaultMap);
 
     public static bool  CheatsEnabled => NetProps.Room(RuleKeys.CheatsEnabled, false);
+    /// <summary>Bots: 1 easy, 2 normal, 3 hard.</summary>
+    public static int   BotSkill      => System.Math.Clamp(NetProps.Room(RuleKeys.BotSkill, 2), 1, 3);
+    /// <summary>Bots may be dealt the special roles (Hunter, President).</summary>
+    public static bool  BotsTakeRoles => NetProps.Room(RuleKeys.BotsTakeRoles, true);
     public static bool  TimerPaused   => NetProps.Room(RuleKeys.TimerPaused, false);
 
     public static float HideTime => NetProps.Room(RuleKeys.HideTime, DefaultHideTime);

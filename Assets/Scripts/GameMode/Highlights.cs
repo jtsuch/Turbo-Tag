@@ -182,7 +182,7 @@ public class Highlights : MonoBehaviourPun
         float score = 10f + (run - 1) * 14f + (headshot ? 5f : 0f) + (knockOff ? 7f : 0f) + Mathf.Min(distance, 80f) * 0.12f;
         string who = NameOf(killer);
         // The killer's own screen hears it called (multi-kills only)
-        var killerPlayer = PhotonNetwork.CurrentRoom?.GetPlayer(killer);
+        var killerPlayer = Participants.Find(killer);
         if (run >= 2 && killerPlayer != null) self.photonView.RPC(nameof(RPC_HLStreak), killerPlayer, run);
         string what = run >= 4 ? "Rampage" : run == 3 ? "Triple kill" : run == 2 ? "Double kill"
                     : knockOff ? "Knock-off" : headshot ? "Headshot" : distance > 45f ? "Long shot" : "Takedown";
@@ -214,7 +214,7 @@ public class Highlights : MonoBehaviourPun
 
     private static string NameOf(int actor)
     {
-        var p = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
+        var p = Participants.Find(actor);
         return p != null && !string.IsNullOrEmpty(p.NickName) ? p.NickName : $"Player {actor}";
     }
 

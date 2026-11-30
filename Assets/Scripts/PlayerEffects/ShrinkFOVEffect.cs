@@ -12,11 +12,11 @@ public class ShrinkFOVEffect : PlayerEffect
 
     protected override void OnEffectStart()
     {
-        if (IsLocalEffect && PlayerCam.Local != null) PlayerCam.Local.SetFovScale(fovScale);
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.SetFovScale(fovScale);
     }
 
     protected override void OnEffectEnd()
     {
-        if (IsLocalEffect && PlayerCam.Local != null) PlayerCam.Local.SetFovScale(1f);
+        if (OnMyScreen && PlayerCam.Local != null) PlayerCam.Local.SetFovScale(1f);
     }
 }
