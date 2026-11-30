@@ -208,10 +208,18 @@ public partial class BotBrain : MonoBehaviour
             || !Physics.Linecast(eye, Head(other), out hit, SightMask, QueryTriggerInteraction.Ignore) || hit.collider.GetComponentInParent<Player>() == other;
     }
 
+    private float blindUntil;
+
+    /// <summary>Flashed: sees nothing past arm's reach for a while (a flashbang; ink does the same while it lasts).</summary>
+    public void Blind(float seconds) => blindUntil = Mathf.Max(blindUntil, Time.time + seconds);
+
+    private bool Blinded => Time.time < blindUntil || GetComponent<InkedEffect>() != null;
+
     /// <summary>Seen: in front (a wide cone), in range, nothing in the way.</summary>
     private bool CanSee(Player other, float range = 70f, float halfAngle = 70f)
     {
         if (other == null || other == self) return false;
+        if (Blinded && (other.transform.position - transform.position).sqrMagnitude > 9f) return false;
         Vector3 to = Chest(other) - Eye;
         if (to.sqrMagnitude > range * range) return false;
         Vector3 look = Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward;

@@ -29,20 +29,24 @@ public class SlowFieldObject : TacticalTrapObject
 
     private AoeDebug aoe;
 
+    private bool Inside(Player p)
+    {
+        if (!IsEnemy(p)) return false;
+        Vector3 off = p.transform.position - transform.position;
+        return Mathf.Abs(off.y) < 3f && new Vector2(off.x, off.z).magnitude <= radius * Power;
+    }
+
     private void Update()
     {
         if (AoeDebug.On && aoe == null) aoe = AoeDebug.Cylinder(transform.position, radius * Power, 3f, 3f, new Color(0.75f, 0.45f, 1f), active ? "Slow Field" : "Slow Field (armed: springs here)", 0f, transform);
-        var enemy = LocalEnemy;
-        bool inside = false;
-        if (enemy != null)
-        {
-            Vector3 off = enemy.transform.position - transform.position;
-            inside = Mathf.Abs(off.y) < 3f && new Vector2(off.x, off.z).magnitude <= radius * Power;
-        }
+        // Every penguin this client runs (the person, the host's bots)
+        bool anyInside = false;
+        foreach (var p in Player.Simulated)
+            if (Inside(p)) { anyInside = true; break; }
 
         if (!active)
         {
-            if (inside) photonView.RPC(nameof(RPC_Deploy), RpcTarget.All); // Sprung: everyone sees it open
+            if (anyInside) photonView.RPC(nameof(RPC_Deploy), RpcTarget.All); // Sprung: everyone sees it open
             return;
         }
 
@@ -54,7 +58,7 @@ public class SlowFieldObject : TacticalTrapObject
             nextPulse = Time.time + 1f;
             Vfx.Ring(transform.position + Vector3.up * 0.1f, new Color(0.7f, 0.45f, 1f), 36, radius * Power * 1.6f, 0.25f, 0.8f);
         }
-        Hold(typeof(SlowFieldEffect), Player.Local, inside && age < activeSeconds);
+        foreach (var p in Player.Simulated) Hold(typeof(SlowFieldEffect), p, Inside(p) && age < activeSeconds);
         if (age >= activeSeconds && photonView.IsMine) Remove();
     }
 

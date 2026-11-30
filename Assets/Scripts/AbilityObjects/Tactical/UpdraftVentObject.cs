@@ -31,8 +31,12 @@ public class UpdraftVentObject : TacticalTrapObject
     private void FixedUpdate()
     {
         if (AoeDebug.On && aoe == null) aoe = AoeDebug.Cylinder(transform.position, radius, 1f, height * Power, new Color(0.4f, 1f, 0.55f), "Updraft Vent", 0f, transform);
-        var local = Player.Local;
-        if (local == null || local.IsCaught) return;
+        foreach (var local in Player.Simulated) Lift(local);   // The person and the host's bots
+    }
+
+    private void Lift(Player local)
+    {
+        if (local.IsCaught) return;
         Vector3 off = local.transform.position - transform.position;
         if (off.y < -1f || off.y > height * Power || new Vector2(off.x, off.z).magnitude > radius) return;
         local.NotePushed(); // An outside force: movement mustn't brake it

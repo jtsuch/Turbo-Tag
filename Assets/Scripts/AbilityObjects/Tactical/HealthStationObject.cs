@@ -29,17 +29,18 @@ public class HealthStationObject : TacticalTrapObject
 
     private void Update()
     {
-        var local = Player.Local;
-        if (local == null || local.IsCaught || local.Health == null) return;
-        bool mine = local.ActorNumber == PlacerActor || local.IsTeammateOf(PlacerActor);
-        if (!mine || (local.transform.position - transform.position).sqrMagnitude > radius * radius) return;
-        if (local.Health.Current >= local.Health.Max) return;
-        local.Health.Heal(healPerSecond * Time.deltaTime);
-
-        pulse -= Time.deltaTime;
-        if (pulse > 0f) return;
-        pulse = 0.6f;
-        Sfx.Here(SfxKind.Heal, 0.2f, 1.3f);
-        Vfx.Burst(local.transform.position + Vector3.up * 1.2f, new Color(0.35f, 1f, 0.5f), 6, 1.5f, 0.12f, 0.5f);
+        bool pulseNow = (pulse -= Time.deltaTime) <= 0f;
+        if (pulseNow) pulse = 0.6f;
+        foreach (var local in Player.Simulated)   // The person and the host's bots
+        {
+            if (local.IsCaught || local.Health == null) continue;
+            bool mine = local.ActorNumber == PlacerActor || local.IsTeammateOf(PlacerActor);
+            if (!mine || (local.transform.position - transform.position).sqrMagnitude > radius * radius) continue;
+            if (local.Health.Current >= local.Health.Max) continue;
+            local.Health.Heal(healPerSecond * Time.deltaTime);
+            if (!pulseNow) continue;
+            if (local.IsHuman) Sfx.Here(SfxKind.Heal, 0.2f, 1.3f);
+            Vfx.Burst(local.transform.position + Vector3.up * 1.2f, new Color(0.35f, 1f, 0.5f), 6, 1.5f, 0.12f, 0.5f);
+        }
     }
 }

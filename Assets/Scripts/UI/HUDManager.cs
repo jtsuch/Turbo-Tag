@@ -686,7 +686,7 @@ public class HUDManager : MonoBehaviour
         group.blocksRaycasts = false;
     }
 
-    private void HandleCaught()    => ShowModeBanner(m => m.CaughtBanner, 3f);
+    private void HandleCaught() { }   // The tag stamp (TagFeel) and the feed say it (Nov 29: no big banner too)
     private void HandleRespawned() => ShowModeBanner(m => m.RespawnBanner, 2f);
 
     private void ShowModeBanner(System.Func<GameMode, string> text, float seconds)
@@ -700,12 +700,13 @@ public class HUDManager : MonoBehaviour
         if (target == null || target.IsLocal) return; // The caught player gets their own banner
         var mode = GameModeManager.Instance != null ? GameModeManager.Instance.Mode : null;
         if (mode != null && !mode.AnnouncesTags) return;
-        string what = tagger != null ? $"{tagger.NickName} tagged {target.NickName}!" : $"{target.NickName} fell off the edge!";
+        // A quiet line in the top-right feed (Justin, Nov 29: the centre banner was too much)
+        string what = tagger != null && tagger != target ? $"{TagFeed.Name(tagger)} tagged {TagFeed.Name(target)}" : $"{TagFeed.Name(target)} fell off";
         // Tag: how many hiders are still out (the tagged one's role may not have arrived yet)
         int left = TagRoundSummary.HidersLeft();
         if (PlayerRoles.Get(target) == PlayerRole.Hider) left--;
-        if (mode is TagMode && left >= 0) what += left == 0 ? "\n<size=60%>Everyone's caught!</size>" : $"\n<size=60%>{left} left</size>";
-        ShowBanner(what, 2f);
+        if (mode is TagMode && left >= 0) what += left == 0 ? "  <color=#9AA3B5>· everyone's caught</color>" : $"  <color=#9AA3B5>· {left} left</color>";
+        TagFeed.Post(what);
     }
 
     private void HandlePhaseChanged(MatchPhase phase)

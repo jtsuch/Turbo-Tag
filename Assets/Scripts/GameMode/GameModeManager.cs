@@ -192,16 +192,17 @@ public class GameModeManager : MonoBehaviourPunCallbacks
 
         if (Phase == MatchPhase.Waiting)
         {
-            if (AllPlayersSpawned() || Time.time - sceneStartTime > maxWaitForPlayers)
+            // The look round the map (MapIntro) starts as soon as the host is in (Justin, Nov 29: it used to wait for
+            // everyone, a pause on the opening shot); everyone else (people loading, the bots) arrives during it, and
+            // the match starts when it ends and they're all in (or the wait runs out)
+            if (Mode.PlaysMapIntro && introStartedAt < 0f && (Player.Local != null || Time.time - sceneStartTime > 1.5f))
             {
-                // First a short look round the map on every screen (MapIntro), then the match
-                if (Mode.PlaysMapIntro && introStartedAt < 0f)
-                {
-                    introStartedAt = Time.time;
-                    NetProps.SetRoom(new Hashtable { [RoomKeys.IntroStart] = PhotonNetwork.Time });
-                }
-                if (!Mode.PlaysMapIntro || Time.time - introStartedAt >= MapIntro.Seconds) Mode.StartMatch();
+                introStartedAt = Time.time;
+                NetProps.SetRoom(new Hashtable { [RoomKeys.IntroStart] = PhotonNetwork.Time });
             }
+            bool everyone = AllPlayersSpawned() || Time.time - sceneStartTime > maxWaitForPlayers;
+            bool introDone = !Mode.PlaysMapIntro || (introStartedAt >= 0f && Time.time - introStartedAt >= MapIntro.Seconds);
+            if (everyone && introDone) Mode.StartMatch();
             return;
         }
 

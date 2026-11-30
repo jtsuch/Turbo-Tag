@@ -63,6 +63,18 @@ public class FlashbangObject : NetworkedProjectile
         Vfx.Burst(flashPos, Color.white, 40, 9f, 0.5f, 0.4f);
         WorldFx.PlayClip(popSFX, flashPos, audioRadius, audioVolume);
 
+        // The host's bots: a flash they're facing (or right by) blinds them for a while
+        foreach (var p in Player.Simulated)
+        {
+            if (!p.IsBot || !p.AffectedBy(photonView.OwnerActorNr) || !p.TryGetComponent(out BotBrain brain)) continue;
+            Vector3 eye = p.transform.position + Vector3.up * p.EyeHeight;
+            Vector3 to = flashPos - eye;
+            float d = to.magnitude;
+            if (d > maxBlindRange * Mathf.Sqrt(Power) || Physics.Raycast(eye, to.normalized, Mathf.Max(0f, d - 0.3f), obstacleMask)) continue;
+            float facing = Vector3.Dot(p.transform.forward, to.normalized);
+            if (facing > 0.3f || d < NearRange) brain.Blind(maxBlindDuration * (facing > 0.3f ? 1f - Mathf.Clamp01(d / (maxBlindRange * Mathf.Sqrt(Power))) * 0.6f : 0.35f));
+        }
+
         Camera cam = PlayerCam.Local != null ? PlayerCam.Local.Camera : Camera.main;
         if (cam == null) return;
         if (Player.Local != null && !Player.Local.AffectedBy(photonView.OwnerActorNr)) return; // Shielded

@@ -76,11 +76,14 @@ public class TripWireObject : TacticalTrapObject
     {
         if (tripped) return;
         if (AoeDebug.On && aoe == null) aoe = AoeDebug.Line(start, end, 0.45f, new Color(1f, 0.35f, 0.25f), "Trip Wire (body within)", transform);
-        var enemy = LocalEnemy;
+        Player enemy = null;
+        foreach (var p in LocalEnemies)
+        {
+            // The body as a line from the feet to the top: does it pass within reach of the wire?
+            Vector3 feet = p.transform.position, top = new(feet.x, p.TopY, feet.z);
+            if (SegmentDistance(start, end, feet, top) <= 0.45f) { enemy = p; break; }
+        }
         if (enemy == null) return;
-        // The body as a line from the feet to the top: does it pass within reach of the wire?
-        Vector3 feet = enemy.transform.position, top = new(feet.x, enemy.TopY, feet.z);
-        if (SegmentDistance(start, end, feet, top) > 0.45f) return;
 
         tripped = true;
         enemy.HoldFor(holdSeconds);

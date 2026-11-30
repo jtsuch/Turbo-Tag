@@ -72,10 +72,14 @@ public class IceTrapObject : MonoBehaviourPun
     {
         if (triggered) return;
         if (AoeDebug.On && aoe == null) aoe = AoeDebug.Sphere(transform.position, triggerRadius * power, new Color(0.4f, 0.95f, 1f), "Ice Trap trigger (to the body)", 0f, transform);
-        var local = Player.Local;
-        if (local == null || local.IsCaught || local.ActorNumber == photonView.OwnerActorNr) return;
-        if (!local.AffectedByTrap(photonView.OwnerActorNr)) return; // Shielded or a teammate: walks right over it
-        if (DistanceToBody(local) > triggerRadius * power) return;
+        Player local = null;
+        foreach (var p in Player.Simulated)   // The person and the host's bots
+        {
+            if (p.IsCaught || p.ActorNumber == photonView.OwnerActorNr) continue;
+            if (!p.AffectedByTrap(photonView.OwnerActorNr)) continue; // Shielded or a teammate: walks right over it
+            if (DistanceToBody(p) <= triggerRadius * power) { local = p; break; }
+        }
+        if (local == null) return;
 
         triggered = true;
         local.IceFor(iceDuration * power);

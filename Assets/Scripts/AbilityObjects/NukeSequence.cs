@@ -263,9 +263,9 @@ public class NukeSequence : MonoBehaviourPun
     // Throws this client's own player and props away from the bomb: hardest right at it, falling off with the cube
     private void Blast(Vector3 centre)
     {
-        var local = Player.Local;
-        // The placer is thrown too; their teammates aren't (traps spare the placer's team)
-        if (local != null && local.Body != null && !local.IsCaught && !local.IsTeammateOf(photonView.OwnerActorNr)) Throw(local.Body, centre);
+        // The placer is thrown too; their teammates aren't (traps spare the placer's team). The person and the host's bots
+        foreach (var local in Player.Simulated)
+            if (local.Body != null && !local.IsCaught && !local.IsTeammateOf(photonView.OwnerActorNr)) Throw(local.Body, centre);
 
         int layers = affectedLayers.value != 0 ? affectedLayers.value : Physics.AllLayers;
         int count = Physics.OverlapSphereNonAlloc(centre, explosionRadius, overlapBuffer, layers, QueryTriggerInteraction.Ignore);

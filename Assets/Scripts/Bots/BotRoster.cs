@@ -68,7 +68,7 @@ public static class BotRoster
             return;
         }
 
-        int[] actors = NetProps.Room(RoomKeys.Bots, new int[0]);
+        int[] actors = PhotonNetwork.IsMasterClient ? CurrentActors() : NetProps.Room(RoomKeys.Bots, new int[0]);
         if (!Same(actors, seenActors))
         {
             seenActors = actors;
@@ -81,6 +81,7 @@ public static class BotRoster
         {
             var props = NetProps.Room<Hashtable>(RoomKeys.BotPrefix + actor, null);
             string name = props != null && props.TryGetValue(BotKeys.Name, out var n) ? n as string : null;
+            if (name == null && local.TryGetValue(actor, out var mineNow) && mineNow.TryGetValue(BotKeys.Name, out var n2)) name = n2 as string;   // Not echoed yet
             if (!bots.TryGetValue(actor, out var bot))
             {
                 bot = new BotPlayer(Tag + (name ?? "Bot"), actor);
@@ -114,6 +115,27 @@ public static class BotRoster
 
     // ─── Writing (master) ─────────────────────────────────────────────────────
 
+    // The master's own latest list, until the room echoes it (several adds in one go each saw the old list and
+    // reused one actor number)
+    private static int[] written;
+    private static float writtenAt = -10f;
+
+    private static int[] CurrentActors()
+    {
+        int[] room = NetProps.Room(RoomKeys.Bots, new int[0]);
+        if (written != null && Time.realtimeSinceStartup - writtenAt < 5f && !Same(room, written)) return written;
+        written = null;
+        return room;
+    }
+
+    private static void WriteActors(int[] actors, ExitGames.Client.Photon.Hashtable props)
+    {
+        written = actors;
+        writtenAt = Time.realtimeSinceStartup;
+        props[RoomKeys.Bots] = actors;
+        NetProps.SetRoom(props);
+    }
+
     /// <summary>Master: sets one property of a bot (what <see cref="NetProps.SetPlayer"/> does for people).</summary>
     public static void Set(int actor, string key, object value) => Set(actor, new Hashtable { [key] = value });
 
@@ -146,8 +168,8 @@ public static class BotRoster
     {
         var room = PhotonNetwork.CurrentRoom;
         if (room == null || !PhotonNetwork.IsMasterClient) return false;
-        if (room.PlayerCount + Count >= RoomFactory.MaxPlayers) return false;
-        int[] actors = NetProps.Room(RoomKeys.Bots, new int[0]);
+        int[] actors = CurrentActors();
+        if (room.PlayerCount + actors.Length >= RoomFactory.MaxPlayers) return false;
         int actor = FirstActor;
         foreach (int a in actors) actor = Mathf.Max(actor, a + 1);
         var used = new HashSet<string>();
@@ -164,7 +186,8 @@ public static class BotRoster
         actors.CopyTo(next, 0);
         next[actors.Length] = actor;
         local[actor] = new Hashtable();
-        NetProps.SetRoom(new Hashtable { [RoomKeys.BotPrefix + actor] = props, [RoomKeys.Bots] = next });
+        foreach (var pair in props) local[actor][pair.Key] = pair.Value;   // Read back at once (the name, the colour)
+        WriteActors(next, new Hashtable { [RoomKeys.BotPrefix + actor] = props });
         UpdateRoomSize(next.Length);
         seenFrame = -1;
         return true;
@@ -174,11 +197,11 @@ public static class BotRoster
     public static void Remove(int actor)
     {
         if (!PhotonNetwork.IsMasterClient) return;
-        int[] actors = NetProps.Room(RoomKeys.Bots, new int[0]);
+        int[] actors = CurrentActors();
         var next = new List<int>(actors);
         if (!next.Remove(actor)) return;
         local.Remove(actor);
-        NetProps.SetRoom(new Hashtable { [RoomKeys.BotPrefix + actor] = null, [RoomKeys.Bots] = next.ToArray() });
+        WriteActors(next.ToArray(), new Hashtable { [RoomKeys.BotPrefix + actor] = null });
         UpdateRoomSize(next.Count);
         seenFrame = -1;
     }
@@ -186,7 +209,7 @@ public static class BotRoster
     /// <summary>Master: the newest bot goes (the room filling with people pushes bots out).</summary>
     public static void RemoveNewest()
     {
-        int[] actors = NetProps.Room(RoomKeys.Bots, new int[0]);
+        int[] actors = CurrentActors();
         if (actors.Length > 0) Remove(actors[actors.Length - 1]);
     }
 

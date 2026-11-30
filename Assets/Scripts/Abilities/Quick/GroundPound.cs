@@ -103,9 +103,9 @@ public class GroundPound : QuickAbility
             Fx.Shake(local == Owner ? 0.45f : Mathf.Clamp01(1f - Vector3.Distance(local.transform.position, at) / (radius * 3f)) * 0.5f);
 
         // Anyone else within the stun radius is stunned (each screen checks its own player; a shield keeps it off)
-        if (local != null && local != Owner && !local.IsCaught && !local.IsShielded
-            && Vector3.Distance(local.transform.position, at) <= stunRadius)
-            PlayerEffect.Apply(typeof(StunnedEffect), local, stunSeconds);
+        foreach (var p in new System.Collections.Generic.List<Player>(Player.Simulated))   // The person and the host's bots
+            if (p != Owner && !p.IsCaught && !p.IsShielded && Vector3.Distance(p.transform.position, at) <= stunRadius)
+                PlayerEffect.Apply(typeof(StunnedEffect), p, stunSeconds);
 
         // Each client pushes what it simulates: its own player and its own or loose props
         int count = Physics.OverlapSphereNonAlloc(at, radius, overlap, Physics.AllLayers, QueryTriggerInteraction.Ignore);

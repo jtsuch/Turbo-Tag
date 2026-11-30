@@ -31,6 +31,15 @@ public class Player : MonoBehaviourPun, IPunObservable
     /// <summary>Raised once the local player has finished spawning.</summary>
     public static event Action<Player> LocalPlayerSpawned;
 
+    /// <summary>
+    /// Every penguin this client simulates: the local person's, and on the host every bot. Effects that each client
+    /// applies to "its own player" (traps, zones, blasts) apply to all of these, so bots are affected like people.
+    /// </summary>
+    public static IEnumerable<Player> Simulated
+    {
+        get { for (int i = all.Count - 1; i >= 0; i--) { var p = all[i]; if (p != null && p.IsLocal) yield return p; } }
+    }
+
     public static Player Find(int actorNumber)
     {
         foreach (var p in all)
@@ -829,6 +838,7 @@ public class Player : MonoBehaviourPun, IPunObservable
 
         if (Spawner.Instance != null) Spawner.Instance.RespawnPlayer(this);
         IsCaught = false;
+        if (IsBot) respawnSignal = true;   // The host shows its own bot again (others hear it by RPC)
         Respawned?.Invoke();
         Fx.Respawn(transform.position);
         photonView.RPC(nameof(RPC_Respawned), RpcTarget.Others, transform.position);
@@ -862,7 +872,7 @@ public class Player : MonoBehaviourPun, IPunObservable
             velocity += Vector3.ProjectOnPlane(shot.Value, Vector3.up).normalized * 4f;
         }
         Corpse = PlayerCorpse.Create(this, velocity, shot, Health != null && Health.LastHitHeadshot);
-        if (!IsLocal) StartCoroutine(HideBodyUntilRespawn());
+        if (!IsLocal || IsBot) StartCoroutine(HideBodyUntilRespawn());   // The host's own bots too
     }
 
     private IEnumerator HideBodyUntilRespawn()
@@ -875,6 +885,8 @@ public class Player : MonoBehaviourPun, IPunObservable
             hidden.Add(r);
         }
         if (col != null) col.enabled = false;
+        bool heldStill = IsBot && IsLocal && Body != null && !Body.isKinematic;   // No collider: don't let it fall away
+        if (heldStill) Body.isKinematic = true;
         IsDownAfterTag = true;
 
         // No respawn coming (the tag ended the match): stay hidden until the scene changes
@@ -889,6 +901,7 @@ public class Player : MonoBehaviourPun, IPunObservable
 
         foreach (var r in hidden) if (r != null) r.enabled = true;
         if (col != null) col.enabled = true;
+        if (heldStill && Body != null) Body.isKinematic = false;
         IsDownAfterTag = false;
     }
 

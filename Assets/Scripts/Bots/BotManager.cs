@@ -31,15 +31,14 @@ public class BotManager : MonoBehaviour
     private void Update()
     {
         if (Time.time < nextCheck) return;
-        nextCheck = Time.time + 0.5f;
+        nextCheck = Time.time + 0.25f;
         if (!PhotonNetwork.InRoom || !PhotonNetwork.IsMasterClient || Spawner.Instance == null) return;
-        if (Time.timeSinceLevelLoad < 1f) return;
 
         // People first: a full room loses its newest bot
         var room = PhotonNetwork.CurrentRoom;
         if (room.PlayerCount + BotRoster.Count > RoomFactory.MaxPlayers) BotRoster.RemoveNewest();
 
-        var bots = BotRoster.All;
+        var bots = new List<BotPlayer>(BotRoster.All);   // A copy: spawning and admitting change the roster as we go
         if (bots.Count > 0) BotNav.EnsureLoaded();
 
         // A penguin for every bot; none for bots that are gone
@@ -53,8 +52,7 @@ public class BotManager : MonoBehaviour
             // Added during a match: admitted like a person joining (a fresh score, the mode's role)
             if (NetProps.Of(bot, PlayerKeys.MatchId, 0) != NetProps.Room(RoomKeys.MatchId, 0)) JoinInProgress.AdmitBot(bot);
             DealLoadout(bot);
-            Spawner.Instance.SpawnBot(bot.ActorNumber);
-            return;   // One a check, so a full room doesn't arrive in one frame
+            Spawner.Instance.SpawnBot(bot.ActorNumber);   // All at once: they arrive during the fly-over
         }
         foreach (var p in Player.All)
             if (p != null && p.IsBot && p.IsLocal && dealt.Add(p.ActorNumber) && p.Abilities != null) p.Abilities.ReapplyLoadout();

@@ -85,20 +85,22 @@ public class SnowScreenObject : TacticalTrapObject
             s.wall.position = s.ground + Vector3.up * (h * 0.5f - 0.15f);
         }
 
-        var enemy = LocalEnemy;
-        bool inSnow = false;
-        if (enemy != null && melt > 0.3f)
+        foreach (var enemy in Player.Simulated)   // The person and the host's bots
         {
-            Vector3 feet = enemy.transform.position;
-            foreach (var s in segments)
+            bool inSnow = false;
+            if (IsEnemy(enemy) && melt > 0.3f)
             {
-                // In the segment's own frame: along the path, across it, and up from its foot
-                Vector3 local = Quaternion.Inverse(s.facing) * (feet - s.ground);
-                if (Mathf.Abs(local.z) <= pileEvery * 0.6f && Mathf.Abs(local.x) <= wallThickness * 0.5f + 0.5f
-                    && local.y > -1f && local.y < wallHeight) { inSnow = true; break; }
+                Vector3 feet = enemy.transform.position;
+                foreach (var s in segments)
+                {
+                    // In the segment's own frame: along the path, across it, and up from its foot
+                    Vector3 local = Quaternion.Inverse(s.facing) * (feet - s.ground);
+                    if (Mathf.Abs(local.z) <= pileEvery * 0.6f && Mathf.Abs(local.x) <= wallThickness * 0.5f + 0.5f
+                        && local.y > -1f && local.y < wallHeight) { inSnow = true; break; }
+                }
             }
+            Hold(typeof(SnowedEffect), enemy, inSnow);
         }
-        Hold(typeof(SnowedEffect), Player.Local, inSnow);
     }
 
     private static GameObject pileModel;

@@ -75,9 +75,8 @@ public class SuppressorObject : TacticalTrapObject
         if (dome != null) dome.color = new Color(1f, 0.35f, 0.4f, 0.09f + 0.05f * pulse);
         if (circles != null)
             foreach (var lr in circles) if (lr != null) lr.startColor = lr.endColor = new Color(1f, 0.35f, 0.4f, 0.45f + 0.35f * pulse);
-        var enemy = LocalEnemy;
-        if (enemy == null) return;
-        if (Vector3.Distance(AbilityDamage.Chest(enemy), transform.position) <= radius * Power)
-            Keep(typeof(SuppressedEffect), enemy, 0.8f);
+        foreach (var enemy in LocalEnemies)
+            if (Vector3.Distance(AbilityDamage.Chest(enemy), transform.position) <= radius * Power)
+                Keep(typeof(SuppressedEffect), enemy, 0.8f);
     }
 }

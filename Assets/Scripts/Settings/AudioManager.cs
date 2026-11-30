@@ -168,7 +168,7 @@ public class AudioManager : MonoBehaviour
     public void MuffleMusic(bool on)
     {
         if (musicSource == null) return;
-        if (muffle == null) muffle = musicSource.gameObject.GetComponent<AudioLowPassFilter>() ?? musicSource.gameObject.AddComponent<AudioLowPassFilter>();
+        if (muffle == null && !musicSource.gameObject.TryGetComponent(out muffle)) muffle = musicSource.gameObject.AddComponent<AudioLowPassFilter>();   // (?? never adds: a missing component is only Unity-null)
         muffle.cutoffFrequency = on ? 700f : 22000f;
     }
 

@@ -116,9 +116,9 @@ public class SimpleProjectile : NetworkedProjectile
         foreach (var p in points) AoeDebug.Sphere(p, chainRange, new Color(0.4f, 0.95f, 1f), "Lightning chain", 3f);
         // Modes without health: anyone struck goes as if they'd fallen off the level (hunters back to a spawn,
         // hiders caught)
-        var local = Player.Local;
-        if (local == null || AbilityDamage.Active || System.Array.IndexOf(actors, local.ActorNumber) < 0) return;
-        if (Spawner.Instance != null) Spawner.Instance.LocalPlayerFell();
+        if (AbilityDamage.Active || Spawner.Instance == null) return;
+        foreach (var local in new System.Collections.Generic.List<Player>(Player.Simulated))
+            if (System.Array.IndexOf(actors, local.ActorNumber) >= 0) Spawner.Instance.PlayerFell(local);
     }
 
     protected override void OnLaunched()

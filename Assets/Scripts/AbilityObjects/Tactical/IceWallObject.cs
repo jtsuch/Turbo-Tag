@@ -33,7 +33,6 @@ public class IceWallObject : TacticalTrapObject
         transform.localScale = new Vector3(fullScale.x, fullScale.y * Mathf.Lerp(0.1f, 1f, t), fullScale.z);
     }
 
-    private bool lifting;
 
     // While it rises (and a moment after): the local player standing over its footprint is carried up on its top,
     // instead of the growing block shoving them out sideways
@@ -41,9 +40,16 @@ public class IceWallObject : TacticalTrapObject
     {
         if (box == null || fullScale == Vector3.zero) return;
         float age = Time.time - PlacedAt;
-        if (age > riseSeconds + 0.15f) { lifting = false; return; }
-        var local = Player.Local;
-        if (local == null || local.Body == null || local.IsCaught) return;
+        if (age > riseSeconds + 0.15f) { liftingThese.Clear(); return; }
+        foreach (var local in Player.Simulated) Lift(local);   // The person and the host's bots
+    }
+
+    private readonly System.Collections.Generic.HashSet<Player> liftingThese = new();
+
+    private void Lift(Player local)
+    {
+        if (local.Body == null || local.IsCaught) return;
+        bool lifting = liftingThese.Contains(local);
 
         Vector3 feet = local.Body.position;
         Vector3 inWall = transform.InverseTransformPoint(feet);
@@ -53,8 +59,8 @@ public class IceWallObject : TacticalTrapObject
         float top = box.bounds.max.y;
         bool inside = over && feet.y < top + 0.05f && feet.y > transform.position.y - 0.5f;
         if (!inside && !lifting) return;
-        if (!over) { lifting = false; return; }
-        lifting = true;
+        if (!over) { liftingThese.Remove(local); return; }
+        liftingThese.Add(local);
         if (feet.y < top)
         {
             local.Body.MovePosition(new Vector3(feet.x, top + 0.02f, feet.z));

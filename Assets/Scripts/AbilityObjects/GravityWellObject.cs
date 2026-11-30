@@ -83,10 +83,10 @@ public class GravityWellObject : MonoBehaviourPun
         if (AoeDebug.On && aoe == null) aoe = AoeDebug.Column(transform, maxRange, Behind, cylinderRadius, Purple, "Gravity Well (chest, line of sight)");
 
         // This client's own player (never the placer's team) and the physics objects it has authority over
-        var local = Player.Local;
-        if (local != null && local.Body != null && local.ActorNumber != photonView.OwnerActorNr && !local.IsCaught
-            && local.AffectedByTrap(photonView.OwnerActorNr) && !reeled.Contains(local.Body))
+        foreach (var local in Player.Simulated)   // The person and the host's bots
         {
+            if (local.Body == null || local.ActorNumber == photonView.OwnerActorNr || local.IsCaught
+                || !local.AffectedByTrap(photonView.OwnerActorNr) || reeled.Contains(local.Body)) continue;
             Vector3 chest = AbilityDamage.Chest(local);
             if (InColumn(chest) && InSight(chest, local.transform))
             {

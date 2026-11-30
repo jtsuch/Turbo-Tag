@@ -44,13 +44,16 @@ public abstract class TacticalTrapObject : MonoBehaviourPun
     /// <summary>The local player, if they're someone this trap works on (not the placer or their team, not shielded).</summary>
     protected Player LocalEnemy
     {
-        get
-        {
-            var local = Player.Local;
-            if (local == null || local.IsCaught || local.ActorNumber == PlacerActor) return null;
-            return local.AffectedByTrap(PlacerActor) ? local : null;
-        }
+        get { foreach (var p in LocalEnemies) return p; return null; }
     }
+
+    /// <summary>Every penguin this client runs (the person, the host's bots) that this trap works on.</summary>
+    protected System.Collections.Generic.IEnumerable<Player> LocalEnemies
+    {
+        get { foreach (var p in Player.Simulated) if (IsEnemy(p)) yield return p; }
+    }
+
+    protected bool IsEnemy(Player p) => p != null && !p.IsCaught && p.ActorNumber != PlacerActor && p.AffectedByTrap(PlacerActor);
 
     /// <summary>Keeps a short effect running on the local player while they stay in a zone (no new card every frame).</summary>
     protected static void Keep(Type effect, Player player, float seconds)
@@ -60,7 +63,7 @@ public abstract class TacticalTrapObject : MonoBehaviourPun
     }
 
     // Which zones currently hold each zone effect on the local player (two overlapping zones: leaving one keeps it)
-    private static readonly System.Collections.Generic.Dictionary<Type, System.Collections.Generic.HashSet<object>> holders = new();
+    private static readonly System.Collections.Generic.Dictionary<(Type, Player), System.Collections.Generic.HashSet<object>> holders = new();
 
     /// <summary>
     /// A zone effect held on the local player while they're inside (no timer: the card stays up, "ON", and goes when
@@ -68,7 +71,9 @@ public abstract class TacticalTrapObject : MonoBehaviourPun
     /// </summary>
     protected void Hold(Type effect, Player player, bool inside)
     {
-        if (!holders.TryGetValue(effect, out var set)) holders[effect] = set = new System.Collections.Generic.HashSet<object>();
+        if (player == null) return;
+        var key = (effect, player);   // Per penguin (the host also holds zones on its bots)
+        if (!holders.TryGetValue(key, out var set)) holders[key] = set = new System.Collections.Generic.HashSet<object>();
         bool changed = inside ? set.Add(this) : set.Remove(this);
         if (!changed || player == null) return;
         var running = player.GetComponent(effect) as PlayerEffect;
@@ -82,8 +87,8 @@ public abstract class TacticalTrapObject : MonoBehaviourPun
         foreach (var pair in holders)
         {
             if (!pair.Value.Remove(this) || pair.Value.Count > 0) continue;
-            var local = Player.Local;
-            if (local != null && local.GetComponent(pair.Key) is PlayerEffect running) { running.CancelEffect(); Destroy(running); }
+            var held = pair.Key.Item2;
+            if (held != null && held.GetComponent(pair.Key.Item1) is PlayerEffect running) { running.CancelEffect(); Destroy(running); }
         }
     }
 
