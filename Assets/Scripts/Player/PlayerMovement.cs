@@ -715,13 +715,13 @@ public class PlayerMovement : MonoBehaviourPun
 
         // Something low right ahead (a wall face, not a slope)
         if (!Physics.SphereCast(feet + Vector3.up * 0.3f, r * 0.55f, dir, out var low, r * 0.45f + 0.45f, structureLayer, Solid)) return false;
-        if (Mathf.Abs(low.normal.y) > 0.5f) return false;
+        if (Mathf.Abs(low.normal.y) > 0.5f || low.collider.GetComponentInParent<Player>() != null) return false;   // Not other penguins
         Vector3 into = -new Vector3(low.normal.x, 0f, low.normal.z).normalized;
         if (Vector3.Dot(into, dir) < 0.6f) return false;   // Walking along it, not into it
 
         // Its top, a little in from the face, and a body's width of it
         Vector3 over = new Vector3(low.point.x, feet.y + VaultMax + 0.4f, low.point.z) + into * 0.2f;
-        if (!Physics.Raycast(over, Vector3.down, out var top, VaultMax + 0.4f, structureLayer, Solid)) return false;
+        if (!RayGeometry(over, Vector3.down, out var top, VaultMax + 0.4f, structureLayer)) return false;
         float h = top.point.y - feet.y;
         if (h < 0.15f || top.normal.y < 0.7f) return false;   // Seams and slab joins: the capsule rides over them
         if (h > VaultMax) return false;
@@ -735,7 +735,7 @@ public class PlayerMovement : MonoBehaviourPun
             Vector3 stand = top.point + into * (r * 0.6f);
             if (!Physics.Raycast(stand + Vector3.up * 0.3f, Vector3.down, out var deeper, 0.6f, structureLayer, Solid) || Mathf.Abs(deeper.point.y - top.point.y) > 0.1f) return false;
             float height = State == Player.MovementState.Crouch ? standing * 0.7f : standing;
-            if (Physics.CheckCapsule(stand + Vector3.up * (rr + 0.05f), stand + Vector3.up * (height - rr), rr, structureLayer, Solid)) return false;
+            if (Blocked(stand + Vector3.up * (rr + 0.05f), stand + Vector3.up * (height - rr), rr, structureLayer)) return false;
             // A little hop just over it, keeping the run (a position snap read as a teleport)
             float gStep = -Physics.gravity.y * Mathf.Max(0.1f, player.Modifiers.Get(Stat.Gravity));
             Vector3 run = flatV.magnitude > 0.5f ? flatV : dir * player.Stats.walkSpeed * 0.5f;
@@ -749,7 +749,7 @@ public class PlayerMovement : MonoBehaviourPun
         // Vault: at a run, holding forward, standing, with room over the top for a crouched body
         if (State != Player.MovementState.Idle || input.MoveInput.y < 0.5f || Vector3.Dot(flatV, dir) < player.Stats.walkSpeed * 0.7f) return false;
         Vector3 clear = top.point + into * 0.3f;
-        if (Physics.CheckCapsule(clear + Vector3.up * (rr + 0.15f), clear + Vector3.up * Mathf.Max(rr + 0.2f, standing * 0.7f - rr), rr, structureLayer, Solid)) return false;
+        if (Blocked(clear + Vector3.up * (rr + 0.15f), clear + Vector3.up * Mathf.Max(rr + 0.2f, standing * 0.7f - rr), rr, structureLayer)) return false;
         float g = -Physics.gravity.y * Mathf.Max(0.1f, player.Modifiers.Get(Stat.Gravity));
         float vy = Mathf.Sqrt(2f * g * (h + 0.35f));
         rb.linearVelocity = flatV + Vector3.up * vy;
@@ -1193,6 +1193,7 @@ public class PlayerMovement : MonoBehaviourPun
                 if (!Physics.SphereCast(origin, LedgeProbeRadius, dir, out RaycastHit wallHit, LedgeProbeReach, structureLayer, QueryTriggerInteraction.Ignore))
                     continue;
                 if (Mathf.Abs(wallHit.normal.y) > 0.5f) continue; // A floor or ceiling, not a wall
+                if (wallHit.collider.GetComponentInParent<Player>() != null) continue; // Another penguin isn't a ledge
                 if (FindLedgeAt(wallHit, out point, out normal)) return true;
             }
         }
@@ -1211,7 +1212,7 @@ public class PlayerMovement : MonoBehaviourPun
         Vector3 top  = new(wallHit.point.x, feet + LedgeReach, wallHit.point.z);
         top += into * 0.25f;
 
-        if (!Physics.Raycast(top, Vector3.down, out RaycastHit ledgeHit, LedgeReach - 0.3f, structureLayer, QueryTriggerInteraction.Ignore)) return false;
+        if (!RayGeometry(top, Vector3.down, out RaycastHit ledgeHit, LedgeReach - 0.3f, structureLayer)) return false;
         if (Vector3.Dot(ledgeHit.normal, Vector3.up) < 0.7f) return false;
 
         // Needs headroom above the ledge and enough width either side
@@ -1295,7 +1296,35 @@ public class PlayerMovement : MonoBehaviourPun
     /// can pull up onto it: floor about a body's width deep, room for a crouched body, a clear way up just outside the
     /// face. Measured from the real edge (Nov 30). Static so the editor can check maps with it.
     /// </summary>
-    private const float MaxDropBehindLip = 1.6f;   // A rim or parapet: over it and down onto the floor behind
+    private const float MaxDropBehindLip = 1.6f;
+
+    // Penguins are on the structure layer too: room checks must look past them (Nov 30: your own body at the lip made
+    // every pull-up "blocked", and the vault's room check hit you as well)
+    private static readonly Collider[] roomHits = new Collider[16];
+    private static readonly RaycastHit[] rayHits = new RaycastHit[16];
+
+    /// <summary>Any level geometry (not a penguin) inside the capsule.</summary>
+    public static bool Blocked(Vector3 a, Vector3 b, float radius, int mask)
+    {
+        int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, roomHits, mask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++) if (roomHits[i].GetComponentInParent<Player>() == null) return true;
+        return false;
+    }
+
+    /// <summary>The nearest level geometry (not a penguin) along the ray.</summary>
+    public static bool RayGeometry(Vector3 origin, Vector3 dir, out RaycastHit hit, float dist, int mask)
+    {
+        hit = default;
+        int n = Physics.RaycastNonAlloc(origin, dir, rayHits, dist, mask, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            if (rayHits[i].distance >= best || rayHits[i].collider.GetComponentInParent<Player>() != null) continue;
+            best = rayHits[i].distance;
+            hit = rayHits[i];
+        }
+        return best < float.MaxValue;
+    }   // A rim or parapet: over it and down onto the floor behind
 
     public static bool PullUpRoom(Vector3 ledgePosition, Vector3 ledgeNormal, float r, float standing, int mask,
                                   out Vector3 stand, out bool crouchAtTop, out string why)
@@ -1303,7 +1332,6 @@ public class PlayerMovement : MonoBehaviourPun
         stand = ledgePosition;
         crouchAtTop = false;
         why = null;
-        const QueryTriggerInteraction solid = QueryTriggerInteraction.Ignore;
         float crouched = standing * 0.7f;
         Vector3 into = -ledgeNormal;
         float top = ledgePosition.y;
@@ -1311,7 +1339,7 @@ public class PlayerMovement : MonoBehaviourPun
         // The face: a ray in toward the wall just below the top (fallback: the grab's own 0.25 m offset)
         Vector3 edge = ledgePosition - into * 0.25f;
         Vector3 outside = new Vector3(ledgePosition.x, top - 0.3f, ledgePosition.z) + ledgeNormal * 1.2f;
-        if (Physics.Raycast(outside, into, out var face, 2f, mask, solid) && Mathf.Abs(face.normal.y) < 0.5f)
+        if (RayGeometry(outside, into, out var face, 2f, mask) && Mathf.Abs(face.normal.y) < 0.5f)
             edge = new Vector3(face.point.x, top, face.point.z);
         edge.y = top;
 
@@ -1322,7 +1350,7 @@ public class PlayerMovement : MonoBehaviourPun
         foreach (float d in new[] { r + 0.05f, 2f * r - 0.1f })
         {
             Vector3 probe = edge + into * d + Vector3.up * 0.6f;
-            if (!Physics.Raycast(probe, Vector3.down, out var floor, 0.6f + MaxDropBehindLip + 0.2f, mask, solid)) { why = $"no floor {d:0.0} m in"; return false; }
+            if (!RayGeometry(probe, Vector3.down, out var floor, 0.6f + MaxDropBehindLip + 0.2f, mask)) { why = $"no floor {d:0.0} m in"; return false; }
             if (floor.normal.y < 0.7f) { why = $"floor {d:0.0} m in not level"; return false; }
             float y = floor.point.y;
             if (first)
@@ -1339,13 +1367,13 @@ public class PlayerMovement : MonoBehaviourPun
         stand.y = floorY;
         float rr = r * 0.85f;
         Vector3 bottom = stand + Vector3.up * (rr + 0.08f);
-        if (Physics.CheckCapsule(bottom, stand + Vector3.up * Mathf.Max(rr + 0.12f, crouched - rr), rr, mask, solid)) { why = "no room on top"; return false; }
-        crouchAtTop = Physics.CheckCapsule(bottom, stand + Vector3.up * (standing - rr), rr, mask, solid);
+        if (Blocked(bottom, stand + Vector3.up * Mathf.Max(rr + 0.12f, crouched - rr), rr, mask)) { why = "no room on top"; return false; }
+        crouchAtTop = Blocked(bottom, stand + Vector3.up * (standing - rr), rr, mask);
 
         // The way up: just outside the face and wholly above the top (an overhang right over the lip blocks it)
         float cr = r * 0.45f;
         Vector3 column = edge + ledgeNormal * (cr + 0.08f);
-        if (Physics.CheckCapsule(column + Vector3.up * (cr + 0.08f), column + Vector3.up * Mathf.Max(cr + 0.1f, crouched * 0.55f), cr, mask, solid)) { why = "blocked over the lip"; return false; }
+        if (Blocked(column + Vector3.up * (cr + 0.08f), column + Vector3.up * Mathf.Max(cr + 0.1f, crouched * 0.55f), cr, mask)) { why = "blocked over the lip"; return false; }
         return true;
     }
 
