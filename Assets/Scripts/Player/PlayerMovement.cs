@@ -363,7 +363,10 @@ public class PlayerMovement : MonoBehaviourPun
 
         // Only a real fall counts as a landing (sound, animation), not a one-frame blip
         if (!wasGrounded && OnGround && Time.time - airborneSince >= MinAirTimeForLanding)
+        {
             player.NotifyLanded();
+            landedAt = Time.time;
+        }
 
         if (State == Player.MovementState.Hang)
             return;
@@ -403,8 +406,11 @@ public class PlayerMovement : MonoBehaviourPun
 
         Vector2 move = input.MoveInput;
         bool pushingIntoWall = (WallLeft && move.x < -0.1f) || (WallRight && move.x > 0.1f);
+        // Or just running along it in the air (Justin, Nov 30: like Mirror's Edge and Titanfall, no strafe key needed)
+        bool alongWall = (WallLeft || WallRight) && RunningAlongWall(move);
+        bool keepRunning = State == Player.MovementState.WallRun && (WallLeft || WallRight) && move.y > 0.1f && timeOnWall < WallRunMax;
 
-        if (pushingIntoWall && !OnGround)
+        if ((pushingIntoWall || alongWall || keepRunning) && !OnGround && timeOnWall < WallRunMax)
         {
             if (State != Player.MovementState.WallRun) StartWallRun(currentWallNormal);
         }
@@ -517,7 +523,11 @@ public class PlayerMovement : MonoBehaviourPun
         if (input.JumpPressed && State != Player.MovementState.Hang)
         {
             // From prone: stand up and jump straight away (it used to only stand up)
-            if (State == Player.MovementState.Prone && CanChangeStance) player.ToggleProne();
+            if (State == Player.MovementState.Prone && CanChangeStance)
+            {
+                if (IsSliding) slideJumpAt = Time.time;   // Jumping out of a slide: a boost (Nov 30)
+                player.ToggleProne();
+            }
             jumpPressedAt = Time.time;
         }
         if (input.CrouchPressed) ToggleCrouch();
@@ -563,13 +573,18 @@ public class PlayerMovement : MonoBehaviourPun
         }
 
         if (State == Player.MovementState.WallRun)
+        {
             WallRun();
+            return;
+        }
 
         Vector2 move    = input.MoveInput;
         Vector3 wishDir = Heading * move.y + HeadingRight * move.x;
         if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
         float speed      = player.TargetSpeed * wishDir.magnitude;
         float accelScale = Mathf.Max(0.05f, player.Modifiers.Get(Stat.Acceleration));
+
+        if (touching && !jumpedThisStep && TryStepOrVault(wishDir)) return;
 
         if (player.IsSwinging)
             SwingSteer(wishDir, speed, accelScale);
@@ -582,6 +597,9 @@ public class PlayerMovement : MonoBehaviourPun
     // On the ground: steer the velocity along the ground plane straight toward the wanted one. Speeding up
     // uses acceleration; stopping and turning use the (stronger) deceleration. Speed above the run speed only
     // bleeds off slowly while the player keeps moving that way. Upward speed (a pad, a jump) is never touched.
+    private float landedAt = -10f;
+    private const float LandingCarry = 0.4f;
+
     private void GroundMove(Vector3 wishDir, float speed, float accelScale)
     {
         var     stats    = player.Stats;
@@ -609,7 +627,9 @@ public class PlayerMovement : MonoBehaviourPun
             if (aligned && current > speed)
             {
                 // Faster than running (dash, slide, pad, explosion): keep the speed, bleed it off slowly, steer it
-                want = pushed ? current : Mathf.Max(speed, current - stats.overSpeedFriction * dt);
+                // Just landed: the extra speed carries into the run (Nov 30), it bleeds off much more slowly for a moment
+                float bleed = Time.time - landedAt < LandingCarry ? 0.25f : 1f;
+                want = pushed ? current : Mathf.Max(speed, current - stats.overSpeedFriction * bleed * dt);
                 rate = stats.acceleration;
             }
             else
@@ -647,6 +667,67 @@ public class PlayerMovement : MonoBehaviourPun
 
         flat = Vector3.MoveTowards(flat, dir * cap, player.Stats.acceleration * accelScale * control * Time.fixedDeltaTime);
         rb.linearVelocity = new Vector3(flat.x, v.y, flat.z);
+    }
+
+    // ─── Step-up and vault (Nov 30) ───────────────────────────────────────────
+    // A lip up to StepMax with room to stand on top is stepped onto as you walk into it (a thin curb isn't: there must
+    // be a body's width of top). Low cover up to VaultMax is vaulted when you run into it holding forward: a hop just
+    // high enough to clear it, keeping your speed. Never into a space you couldn't fit.
+    private const float StepMax  = 0.55f;
+    private const float VaultMax = 1.35f;
+    private float nextStepAt;
+
+    private bool TryStepOrVault(Vector3 wishDir)
+    {
+        if (wishDir.sqrMagnitude < 0.25f || Time.time < nextStepAt) return false;
+        if (State != Player.MovementState.Idle && State != Player.MovementState.Crouch) return false;
+        if (player.IsSwinging || player.IsDashing || player.IsBeingPushed || OnIce) return false;
+        Vector3 dir = Vector3.ProjectOnPlane(wishDir, Vector3.up).normalized;
+        Vector3 flatV = new(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        float r = BodyRadius;
+        Vector3 feet = transform.position;
+
+        // Something low right ahead (a wall face, not a slope)
+        if (!Physics.SphereCast(feet + Vector3.up * 0.3f, r * 0.55f, dir, out var low, r * 0.45f + 0.45f, structureLayer, Solid)) return false;
+        if (Mathf.Abs(low.normal.y) > 0.5f) return false;
+        Vector3 into = -new Vector3(low.normal.x, 0f, low.normal.z).normalized;
+        if (Vector3.Dot(into, dir) < 0.6f) return false;   // Walking along it, not into it
+
+        // Its top, a little in from the face, and a body's width of it
+        Vector3 over = new Vector3(low.point.x, feet.y + VaultMax + 0.4f, low.point.z) + into * 0.2f;
+        if (!Physics.Raycast(over, Vector3.down, out var top, VaultMax + 0.4f, structureLayer, Solid)) return false;
+        float h = top.point.y - feet.y;
+        if (h < 0.08f || top.normal.y < 0.7f) return false;
+        if (h > VaultMax) return false;
+
+        float scale = Mathf.Abs(transform.lossyScale.y);
+        float standing = body != null ? body.height * scale : 2.9f;
+        float rr = r * 0.9f;
+        if (h <= StepMax)
+        {
+            // Step: room to stand on top, and enough top to stand on
+            Vector3 stand = top.point + into * (r * 0.6f);
+            if (!Physics.Raycast(stand + Vector3.up * 0.3f, Vector3.down, out var deeper, 0.6f, structureLayer, Solid) || Mathf.Abs(deeper.point.y - top.point.y) > 0.1f) return false;
+            float height = State == Player.MovementState.Crouch ? standing * 0.7f : standing;
+            if (Physics.CheckCapsule(stand + Vector3.up * (rr + 0.05f), stand + Vector3.up * (height - rr), rr, structureLayer, Solid)) return false;
+            rb.position = new Vector3(feet.x, top.point.y + 0.03f, feet.z) + into * 0.08f;
+            rb.linearVelocity = flatV.magnitude > 0.5f ? flatV : dir * player.Stats.walkSpeed * 0.5f;
+            nextStepAt = Time.time + 0.08f;
+            return true;
+        }
+
+        // Vault: at a run, holding forward, standing, with room over the top for a crouched body
+        if (State != Player.MovementState.Idle || input.MoveInput.y < 0.5f || Vector3.Dot(flatV, dir) < player.Stats.walkSpeed * 0.7f) return false;
+        Vector3 clear = top.point + into * 0.3f;
+        if (Physics.CheckCapsule(clear + Vector3.up * (rr + 0.15f), clear + Vector3.up * Mathf.Max(rr + 0.2f, standing * 0.7f - rr), rr, structureLayer, Solid)) return false;
+        float g = -Physics.gravity.y * Mathf.Max(0.1f, player.Modifiers.Get(Stat.Gravity));
+        float vy = Mathf.Sqrt(2f * g * (h + 0.35f));
+        rb.linearVelocity = flatV + Vector3.up * vy;
+        lastTouchTime = float.NegativeInfinity;
+        touching = false;
+        nextStepAt = Time.time + 0.5f;
+        player.NotifyJumped();
+        return true;
     }
 
     // On a grapple: only a gentle push (the rope drives the motion)
@@ -689,6 +770,9 @@ public class PlayerMovement : MonoBehaviourPun
         jumpCutReady = false;
     }
 
+    private float slideJumpAt = -10f;
+    private const float SlideJumpCap = 18f;
+
     // Jumps set the vertical speed rather than adding to it, so every jump is the same height
     private bool Jump()
     {
@@ -697,12 +781,15 @@ public class PlayerMovement : MonoBehaviourPun
         bool    fresh    = Time.time - lastJumpTime > JumpLockout;
         Vector3 v        = rb.linearVelocity;
 
-        if (!grounded && (WallLeft || WallRight) && currentWallNormal != Vector3.zero)
+        Vector3 wallNormal = (WallLeft || WallRight) && currentWallNormal != Vector3.zero ? currentWallNormal
+                           : Time.time - leftWallAt <= WallJumpGrace ? wallJumpNormal : Vector3.zero;   // Just left it
+        if (!grounded && wallNormal != Vector3.zero)
         {
             // Off a wall: away from it and up, keeping the speed along the wall
-            Vector3 along = Vector3.ProjectOnPlane(new Vector3(v.x, 0f, v.z), currentWallNormal);
-            rb.linearVelocity = along + currentWallNormal * (strength * 0.75f) + Vector3.up * strength;
+            Vector3 along = Vector3.ProjectOnPlane(new Vector3(v.x, 0f, v.z), wallNormal);
+            rb.linearVelocity = along + wallNormal * (strength * 0.75f) + Vector3.up * strength;
             if (State == Player.MovementState.WallRun) StopWallRun();
+            leftWallAt = -10f;   // One wall jump per wall
         }
         else if (!grounded && State == Player.MovementState.Climb)
         {
@@ -719,7 +806,12 @@ public class PlayerMovement : MonoBehaviourPun
                 ToggleCrouch();
                 height *= crouchJumpMultiplier;
             }
-            rb.linearVelocity = new Vector3(v.x, Mathf.Max(v.y, 0f) + height, v.z);
+            // Out of a slide: 15% more speed (to 18 m/s), so slide-hops carry you along
+            Vector3 flatV = new(v.x, 0f, v.z);
+            if (Time.time - slideJumpAt < 0.3f && flatV.magnitude > player.Stats.walkSpeed)
+                flatV = flatV.normalized * Mathf.Min(SlideJumpCap, flatV.magnitude * 1.15f);
+            slideJumpAt = -10f;
+            rb.linearVelocity = new Vector3(flatV.x, Mathf.Max(v.y, 0f) + height, flatV.z);
             lastTouchTime = float.NegativeInfinity; // Coyote time is spent
         }
         else return false;
@@ -816,6 +908,9 @@ public class PlayerMovement : MonoBehaviourPun
 
         // Standing at the foot of a wall without momentum is not a climb (it used to lock the player in place)
         if (OnGround && speed <= MinClimbSpeed) return;
+        // Climbs start from a jump (Justin, Nov 30, like Mirror's Edge): walking into a wall never climbs it.
+        // Infinite Climb (the ability) still starts from the ground
+        if (OnGround && player.SteadyClimbSpeed <= 0f) return;
 
         currentClimbSpeed = speed;
         player.SetState(Player.MovementState.Climb);
@@ -883,6 +978,38 @@ public class PlayerMovement : MonoBehaviourPun
 
     // ─── Wall-Run ─────────────────────────────────────────────────────────────
 
+    // Wall runs (Nov 30): a predictable arc. A little lift as you hit the wall, then a gentle fall, at least sprint speed
+    // along the wall (never slower than you arrived), ending after WallRunMax; the same wall again needs the ground first
+    private const float WallRunMax      = 1.6f;   // Seconds on one wall
+    private const float WallRunMinSpeed = 6f;     // Along the wall, to start one by running alongside
+    private const float WallRunLift     = 3.5f;   // Upward speed at the start (m/s)
+    private const float WallRunGravity  = 7f;     // Its own gentle gravity (m/s²; normal is 40)
+    private const float WallRunFallMax  = 7f;     // Fastest slide down it
+    private const float WallJumpGrace   = 0.2f;   // A jump this soon after leaving a wall still jumps off it
+    private float wallRunSpeed;
+    private Vector3 wallJumpNormal;
+    private float leftWallAt = -10f;
+
+    // Holding forward, moving along the wall (within 45° of it) fast enough, not plummeting
+    private bool RunningAlongWall(Vector2 move)
+    {
+        if (OnGround || move.y <= 0.1f || currentWallNormal == Vector3.zero) return false;
+        Vector3 v = rb.linearVelocity;
+        if (v.y < -10f) return false;
+        Vector3 flat = new(v.x, 0f, v.z);
+        Vector3 tangent = Vector3.Cross(currentWallNormal, Vector3.up).normalized;
+        float along = Mathf.Abs(Vector3.Dot(flat, tangent));
+        return along >= WallRunMinSpeed && along >= flat.magnitude * 0.7f;
+    }
+
+    private Vector3 WallTangent(Vector3 normal)
+    {
+        Vector3 t = Vector3.Cross(normal, Vector3.up).normalized;
+        Vector3 flat = new(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        if (flat.sqrMagnitude < 0.01f) flat = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+        return Vector3.Dot(t, flat) >= 0f ? t : -t;
+    }
+
     private void StartWallRun(Vector3 wallNormal)
     {
         if (State == Player.MovementState.Prone || State == Player.MovementState.Crouch) return;
@@ -890,28 +1017,35 @@ public class PlayerMovement : MonoBehaviourPun
 
         player.SetState(Player.MovementState.WallRun);
         lastWallNormal = wallNormal;
+        timeOnWall = 0f;
 
-        // Cancel downward velocity at the moment of contact
-        if (timeOnWall == 0f)
-            rb.AddForce(transform.up * (rb.linearVelocity.y / -2f), ForceMode.VelocityChange);
+        // Along the wall at no less than a sprint (or what you arrived with), a little lift to start the arc
+        Vector3 v = rb.linearVelocity;
+        Vector3 tangent = WallTangent(wallNormal);
+        float along = Mathf.Abs(Vector3.Dot(new Vector3(v.x, 0f, v.z), tangent));
+        float speedScale = player.Modifiers.Get(Stat.Speed);
+        wallRunSpeed = Mathf.Clamp(Mathf.Max(along, player.Stats.sprintSpeed * speedScale), 0f, player.Stats.wallRunSpeed * speedScale);
+        float up = Mathf.Clamp(Mathf.Max(v.y, WallRunLift), WallRunLift, 7f);
+        rb.linearVelocity = tangent * wallRunSpeed + Vector3.up * up - wallNormal * 0.5f;
     }
 
     private void WallRun()
     {
         timeOnWall += Time.fixedDeltaTime;
+        if (currentWallNormal == Vector3.zero) return;
 
-        // Stick to the wall
-        rb.AddForce(WallLeft ? -transform.right * 10f : transform.right * 10f, ForceMode.Acceleration);
-
-        // Upward pull diminishes and inverts over time so the player gradually slides down
-        float pull = -Mathf.Pow(4f, timeOnWall - 1f) - 2f;
-        rb.AddForce(transform.up * pull, ForceMode.Acceleration);
-
-        ClampFallSpeed();
+        // The arc: its own gentle gravity, a cap on the slide down, the speed along the wall kept, held to the wall
+        Vector3 v = rb.linearVelocity;
+        float vy = Mathf.Max(v.y - WallRunGravity * Time.fixedDeltaTime, -WallRunFallMax);
+        Vector3 tangent = WallTangent(currentWallNormal);
+        rb.linearVelocity = tangent * wallRunSpeed + Vector3.up * vy - currentWallNormal * 1.5f;
     }
 
     private void StopWallRun()
     {
+        if (currentWallNormal != Vector3.zero) wallJumpNormal = currentWallNormal;
+        else if (lastWallNormal != Vector3.zero) wallJumpNormal = lastWallNormal;
+        leftWallAt = Time.time;   // A jump in the next moment still kicks off it
         player.SetState(Player.MovementState.Idle);
         timeOnWall = 0f;
     }
